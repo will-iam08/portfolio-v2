@@ -5,6 +5,7 @@ import { profile, t } from '@/data/portfolio'
 import type { Locale, Project, Theme } from '@/types/portfolio'
 
 type CommandPaletteProps = {
+  closing?: boolean
   onClose: () => void
   locale: Locale
   theme: Theme
@@ -26,7 +27,7 @@ const sections = [
 type Action = { id: string; label: string; keywords: string; detail?: string; run: () => void }
 
 export function CommandPalette({
-  locale, theme, projects, onClose, onNavigate, onSelectProject,
+  closing = false, locale, theme, projects, onClose, onNavigate, onSelectProject,
   onToggleTheme, onToggleLocale, onCopyEmail,
 }: CommandPaletteProps) {
   const zh = locale === 'zh'
@@ -98,12 +99,13 @@ export function CommandPalette({
   const optionId = (action: Action) => `${listId}-${action.id}`
 
   function run(action: Action) {
+    if (closing) return
     onClose()
     action.run()
   }
 
   function handleKeys(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return
+    if (closing || event.nativeEvent.isComposing) return
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && results.length) {
       event.preventDefault()
       const step = event.key === 'ArrowDown' ? 1 : -1
@@ -153,7 +155,7 @@ export function CommandPalette({
           type="button"
           aria-label={zh ? '关闭命令面板' : 'Close command palette'}
           className="grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-paper hover:text-ink"
-          onClick={onClose}
+          onClick={() => { if (!closing) onClose() }}
         >
           <X className="size-4" aria-hidden="true" />
         </button>

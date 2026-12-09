@@ -19,7 +19,7 @@ const ink = {
   },
 } satisfies Record<Theme, Record<string, string>>
 
-type SignalStripProps = { theme: Theme; locale: Locale; className?: string }
+type SignalStripProps = { theme: Theme; locale: Locale; className?: string; paused?: boolean }
 type Palette = (typeof ink)[Theme]
 type Plot = { left: number; right: number; top: number; bottom: number; center: number }
 type Pulse = { x: number; y: number; at: number }
@@ -284,15 +284,22 @@ function drawImu(ctx: CanvasRenderingContext2D, plot: Plot, state: Telemetry, co
   dot(ctx, tip.x, tip.y, 2.9)
 }
 
-export function SignalStrip({ theme, locale, className = '' }: SignalStripProps) {
+export function SignalStrip({ theme, locale, className = '', paused: externalPaused = false }: SignalStripProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const interactionRef = useRef<HTMLButtonElement>(null)
   const telemetry = useRef<Telemetry>({ time: 0, x: 0, y: 0, hover: 0, speed: 0, pulses: [] })
+  const externalPausedRef = useRef(externalPaused)
+  const updatePlaybackRef = useRef<(() => void) | null>(null)
   const [mode, setMode] = useState<(typeof modes)[number]['key']>('SIGNAL')
   const [paused, setPaused] = useState(false)
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const zh = locale === 'zh'
   const dark = theme === 'dark'
+
+  useEffect(() => {
+    externalPausedRef.current = externalPaused
+    updatePlaybackRef.current?.()
+  }, [externalPaused])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -374,7 +381,7 @@ export function SignalStrip({ theme, locale, className = '' }: SignalStripProps)
     }
 
     function shouldRun() {
-      return visible && !paused && !media.matches && !document.hidden
+      return visible && !paused && !externalPausedRef.current && !media.matches && !document.hidden
     }
 
     function tick(now: number) {
@@ -419,7 +426,7 @@ export function SignalStrip({ theme, locale, className = '' }: SignalStripProps)
     function resize() {
       width = surface.clientWidth
       height = surface.clientHeight
-      const ratio = Math.min(window.devicePixelRatio || 1, 2)
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5)
       surface.width = Math.max(1, Math.round(width * ratio))
       surface.height = Math.max(1, Math.round(height * ratio))
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -441,7 +448,7 @@ export function SignalStrip({ theme, locale, className = '' }: SignalStripProps)
     }
 
     function pulse(event: MouseEvent) {
-      if (paused || media.matches) return
+      if (paused || externalPausedRef.current || media.matches) return
       const rect = surface.getBoundingClientRect()
       const x = event.detail ? event.clientX - rect.left : width / 2
       const y = event.detail ? event.clientY - rect.top : height / 2
@@ -450,6 +457,7 @@ export function SignalStrip({ theme, locale, className = '' }: SignalStripProps)
       draw()
     }
 
+    updatePlaybackRef.current = updatePlayback
     resize()
     const size = new ResizeObserver(resize)
     size.observe(surface)
@@ -466,6 +474,7 @@ export function SignalStrip({ theme, locale, className = '' }: SignalStripProps)
     button.addEventListener('click', pulse)
 
     return () => {
+      updatePlaybackRef.current = null
       size.disconnect()
       intersection.disconnect()
       cancelAnimationFrame(frame)
@@ -496,7 +505,7 @@ export function SignalStrip({ theme, locale, className = '' }: SignalStripProps)
     >
       <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 block size-full" aria-hidden="true" />
       <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-2 sm:inset-x-3 sm:top-2.5">
-        <div role="group" aria-label={zh ? '遥测模式' : 'Telemetry mode'} className={`pointer-events-auto inline-flex items-center gap-0.5 rounded-full border p-0.5 backdrop-blur-md ${glass}`}>
+        <div role="group" aria-label={zh ? '遥测模式' : 'Telemetry mode'} className={`pointer-events-auto inline-flex items-center gap-0.5 rounded-full border p-0.5 ${glass}`}>
           {modes.map(item => (
             <button
               key={item.key}
@@ -515,7 +524,7 @@ export function SignalStrip({ theme, locale, className = '' }: SignalStripProps)
         <button
           type="button"
           disabled={reduced}
-          className={`pointer-events-auto inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] leading-none font-semibold backdrop-blur-md sm:gap-1.5 sm:px-3 ${glass} ${dark ? 'enabled:hover:bg-[#263e52]' : 'enabled:hover:bg-[#e1edf5]'}`}
+          className={`pointer-events-auto inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] leading-none font-semibold sm:gap-1.5 sm:px-3 ${glass} ${dark ? 'enabled:hover:bg-[#263e52]' : 'enabled:hover:bg-[#e1edf5]'}`}
           onClick={() => setPaused(current => !current)}
         >
           {paused ? <Play size={11} aria-hidden="true" /> : <Pause size={11} aria-hidden="true" />}

@@ -20,9 +20,9 @@ export function useSmoothScroll(locked = false) {
       lenis.current?.destroy()
       lenis.current = preference.matches ? null : new Lenis({
         autoRaf: true,
-        lerp: 0.085,
-        wheelMultiplier: 0.92,
-        touchMultiplier: 1.15,
+        lerp: 0.14,
+        wheelMultiplier: 1,
+        touchMultiplier: 1.1,
         smoothWheel: true,
         syncTouch: false,
       })

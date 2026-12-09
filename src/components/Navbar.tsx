@@ -253,27 +253,34 @@ export function Navbar({
           </motion.button>
         </div>
 
-        <div
-          id="mobile-menu"
-          hidden={!menuOpen}
-          data-lenis-prevent
-          className="glass absolute inset-x-3 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-var(--nav-height)-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl p-2 sm:inset-x-5 md:hidden"
-        >
-          <ul role="list">
-            {links.map(link => (
-              <li key={link.id}>
-                <a
-                  href={`#${link.id}`}
-                  aria-current={active === link.id ? 'location' : undefined}
-                  onClick={event => navigate(event, link.id)}
-                  className="block rounded-xl px-4 py-3.5 text-base text-ink transition-colors duration-200 hover:bg-ink/[0.05] aria-[current=location]:bg-ink/[0.06] aria-[current=location]:text-accent-fg"
-                >
-                  {link[locale]}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.div
+              id="mobile-menu"
+              data-lenis-prevent
+              initial={{ opacity: 0, y: -10, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.97 }}
+              transition={{ duration: 0.22, ease: EASE }}
+              className="glass absolute inset-x-3 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-var(--nav-height)-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl p-2 sm:inset-x-5 md:hidden"
+            >
+              <ul role="list">
+                {links.map(link => (
+                  <li key={link.id}>
+                    <a
+                      href={`#${link.id}`}
+                      aria-current={active === link.id ? 'location' : undefined}
+                      onClick={event => navigate(event, link.id)}
+                      className="block rounded-xl px-4 py-3.5 text-base text-ink transition-colors duration-200 hover:bg-ink/[0.05] aria-[current=location]:bg-ink/[0.06] aria-[current=location]:text-accent-fg"
+                    >
+                      {link[locale]}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </nav>
 
       {/* Scroll progress rail, riding the bar's bottom hairline across the full width */}

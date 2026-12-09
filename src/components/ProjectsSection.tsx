@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { ArrowRight } from 'lucide-react'
@@ -22,17 +22,38 @@ const LIFT = { type: 'spring', stiffness: 360, damping: 30 } as const
 const VIEWPORT = { once: true, amount: 0.1 } as const
 const MAX_PILLS = 6
 
+function useCanHover() {
+  const [canHover, setCanHover] = useState(
+    () => window.matchMedia('(hover: hover) and (pointer: fine)').matches,
+  )
+  useEffect(() => {
+    const query = window.matchMedia('(hover: hover) and (pointer: fine)')
+    const update = () => setCanHover(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return canHover
+}
+
 function ProjectCard({
   project,
   locale,
   order,
   paused,
+  canHover,
+  touchActive,
+  onTouchInViewChange,
+  onFocusChange,
   onSelect,
 }: {
   project: Project
   locale: Locale
   order: number
   paused: boolean
+  canHover: boolean
+  touchActive: boolean
+  onTouchInViewChange: (id: string, visible: boolean) => void
+  onFocusChange: (id: string, focused: boolean) => void
   onSelect: (project: Project) => void
 }) {
   const zh = locale === 'zh'
@@ -44,8 +65,18 @@ function ProjectCard({
   const inView = useInView(cardRef, { amount: 0.55 })
   // Pointer hover (mouse/pen only) or keyboard focus: both get the same feedback.
   const active = hovered || focused
-  // Videos come alive on hover/focus, or on their own once the card is well into view (touch).
-  const playing = !paused && (active || inView)
+
+  useEffect(() => {
+    if (canHover || !project.media) return
+    onTouchInViewChange(project.id, inView)
+    return () => {
+      if (inView) onTouchInViewChange(project.id, false)
+    }
+  }, [canHover, inView, onTouchInViewChange, project.id, project.media])
+
+  // On desktop (fine pointer + hover), only decode/play on hover or keyboard focus.
+  // On touch devices, auto-play the single active in-view card.
+  const playing = !paused && (canHover ? active : (active || touchActive))
 
   // The glow follows the cursor through two custom properties: no state, no re-render.
   function track(event: PointerEvent<HTMLElement>) {
@@ -73,8 +104,15 @@ function ProjectCard({
         onHoverStart={() => setHovered(true)}
         onHoverEnd={() => setHovered(false)}
         onPointerMove={track}
-        onFocus={event => setFocused(event.target.matches(':focus-visible'))}
-        onBlur={() => setFocused(false)}
+        onFocus={event => {
+          const next = event.target.matches(':focus-visible')
+          setFocused(next)
+          onFocusChange(project.id, next)
+        }}
+        onBlur={() => {
+          setFocused(false)
+          onFocusChange(project.id, false)
+        }}
         className="group surface surface--lift spotlight relative flex h-full flex-col rounded-2xl p-2 [--card-radius:var(--radius-2xl)]"
       >
         {project.media && (
@@ -144,6 +182,23 @@ export function ProjectsSection({ locale, projects, onSelectProject, paused = fa
   const zh = locale === 'zh'
   const sectionRef = useRef<HTMLElement>(null)
   const reduced = useReducedMotion()
+  const canHover = useCanHover()
+  const [touchVisibleIds, setTouchVisibleIds] = useState<string[]>([])
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+  const handleTouchInViewChange = useCallback((id: string, visible: boolean) => {
+    setTouchVisibleIds(current => {
+      if (visible) {
+        if (current.at(-1) === id) return current
+        return [...current.filter(item => item !== id), id]
+      }
+      if (!current.includes(id)) return current
+      return current.filter(item => item !== id)
+    })
+  }, [])
+  const handleFocusChange = useCallback((id: string, focused: boolean) => {
+    setFocusedId(current => (focused ? id : current === id ? null : current))
+  }, [])
+  const touchActiveId = !canHover && focusedId === null ? (touchVisibleIds.at(-1) ?? null) : null
   // The studio light drifts a little slower than the page: a quiet cue for depth.
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start end', 'end start'] })
   const washY = useTransform(scrollYProgress, [0, 1], [-48, 48])
@@ -192,6 +247,10 @@ export function ProjectsSection({ locale, projects, onSelectProject, paused = fa
               locale={locale}
               order={i}
               paused={paused}
+              canHover={canHover}
+              touchActive={touchActiveId === project.id}
+              onTouchInViewChange={handleTouchInViewChange}
+              onFocusChange={handleFocusChange}
               onSelect={onSelectProject}
             />
           ))}

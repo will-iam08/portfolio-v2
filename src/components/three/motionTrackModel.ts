@@ -281,7 +281,7 @@ export function createMotionTrackScene(
   container: HTMLElement, framing: HTMLElement, initialTheme: Theme, onFirstFrame: () => void,
 ) {
   const canvas = document.createElement('canvas')
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true })
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' })
   if (!gl) throw new Error('WebGL 2 is unavailable')
 
   const resources = new Set<{ dispose(): void }>()
@@ -308,7 +308,7 @@ export function createMotionTrackScene(
   }
 
   try {
-    const output = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true })
+    const output = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true, powerPreference: 'high-performance' })
     renderer = output
     output.setClearColor(0, 0)
     output.toneMapping = THREE.ACESFilmicToneMapping
@@ -414,6 +414,7 @@ export function createMotionTrackScene(
     let lastReps = -1
     let lastSynced = false
     let lastWave = -1
+    let lastFov = -1
 
     function fitDistance(part: ReturnType<typeof fitPoints>, horizontal: number, vertical: number) {
       let distance = 0
@@ -512,7 +513,7 @@ export function createMotionTrackScene(
       }
 
       const reps = 8 + (isHero ? Math.min(2, Math.floor(heroTime / 2.4)) : Math.floor(turns + 0.00001))
-      const wave = Math.floor((isHero ? heroTime * 12 : turns * 24))
+      const wave = Math.floor(isHero ? heroTime * 6 : turns * 24)
       if (reps !== lastReps || linked !== lastSynced || wave !== lastWave) {
         drawOled(display.ctx, reps, linked, wave * 0.31, bend)
         displayMap.needsUpdate = true
@@ -540,8 +541,9 @@ export function createMotionTrackScene(
       right.set(Math.cos(azimuth), 0, -Math.sin(azimuth))
       up.crossVectors(direction, right)
       focus.set(0.11 + open * 0.10 + sync * 0.44, lerp(-0.14, -0.33, orbit) + open * 0.22 + bend * 0.32, -0.06)
-      camera.fov = lerp(35, 42, orbit) + open * 6 + curlAngle * 3 - sync * 2
-      const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
+      const nextFov = lerp(35, 42, orbit) + open * 6 + curlAngle * 3 - sync * 2
+      camera.fov = nextFov
+      const tangent = Math.tan(THREE.MathUtils.degToRad(nextFov * 0.5))
       const fill = (frameWidth > 520 ? 0.96 : 0.94) - sync * 0.026
       const horizontal = tangent * frameWidth / height * fill
       const vertical = tangent * frameHeight / height * fill
@@ -554,7 +556,10 @@ export function createMotionTrackScene(
       const dolly = 1.006 - macro + orbit * 0.08 - open * 0.083 + sync * 0.085
       camera.position.copy(focus).addScaledVector(direction, distance * dolly)
       camera.lookAt(focus)
-      camera.updateProjectionMatrix()
+      if (Math.abs(nextFov - lastFov) > 0.001) {
+        lastFov = nextFov
+        camera.updateProjectionMatrix()
+      }
       output.render(scene, camera)
       if (!rendered) {
         rendered = true
@@ -581,7 +586,7 @@ export function createMotionTrackScene(
       if (disposed) return
       const nextWidth = Math.max(1, container.clientWidth)
       const nextHeight = Math.max(1, container.clientHeight)
-      const nextRatio = Math.min(window.devicePixelRatio || 1, 2)
+      const nextRatio = Math.min(window.devicePixelRatio || 1, nextWidth > 900 ? 1.5 : 1.75)
       if (nextWidth !== width || nextHeight !== height || nextRatio !== ratio) {
         width = nextWidth
         height = nextHeight
@@ -596,6 +601,7 @@ export function createMotionTrackScene(
       const centerY = area.top - stage.top + frameHeight / 2
       // Shift the optical centre while keeping the render surface full bleed.
       camera.setViewOffset(width, height, width / 2 - centerX, height / 2 - centerY, width, height)
+      lastFov = -1
       requestFrame()
     }
 

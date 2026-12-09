@@ -10,6 +10,7 @@ type MotionTrackShowcaseProps = {
   locale: Locale
   scrollTo: (top: number) => void
   onOpenCaseStudy: () => void
+  paused?: boolean
 }
 
 const chapters = [
@@ -56,13 +57,15 @@ function chapterStyle(index: number) {
   }
 }
 
-export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }: MotionTrackShowcaseProps) {
+export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy, paused = false }: MotionTrackShowcaseProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const framingRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<ReturnType<typeof createMotionTrackScene> | null>(null)
   const latestTheme = useRef(theme)
+  const visibleRef = useRef(false)
+  const pausedRef = useRef(paused)
   const activeRef = useRef(0)
   const retainChapter = useRef(false)
   const [activeBeat, setActiveBeat] = useState(0)
@@ -75,6 +78,11 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
     latestTheme.current = theme
     sceneRef.current?.setTheme(theme)
   }, [theme])
+
+  useEffect(() => {
+    pausedRef.current = paused
+    sceneRef.current?.setActive(visibleRef.current && !document.hidden && !paused)
+  }, [paused])
 
   useLayoutEffect(() => {
     if (!retainChapter.current) return
@@ -96,6 +104,9 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
     let settle = 0
     let visible = false
     let progress = 0
+    let lastPaintedProgress = -1
+    let lastPaintedActive = -1
+    let lastPaintedManual = false
     let disposed = false
     let unavailable = false
     let factory: typeof createMotionTrackScene | undefined
@@ -115,13 +126,22 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
         activeRef.current = index
         setActiveBeat(index)
       }
-      paintStage(stage, progress, index, !manual, manual)
-      sceneRef.current?.setProgress(progress)
-      window.clearTimeout(settle)
-      // Bring the selected caption to full contrast when a reader stops in a crossfade.
-      if (!manual && chapters.some(chapter => Math.abs(progress - chapter.start) < 0.028 && chapter.start > 0)) {
-        settle = window.setTimeout(() => paintStage(stage, progress, index, false, false), 160)
+      if (
+        Math.abs(progress - lastPaintedProgress) >= 0.0002
+        || activeRef.current !== lastPaintedActive
+        || manual !== lastPaintedManual
+      ) {
+        lastPaintedProgress = progress
+        lastPaintedActive = activeRef.current
+        lastPaintedManual = manual
+        paintStage(stage, progress, index, !manual, manual)
+        window.clearTimeout(settle)
+        // Bring the selected caption to full contrast when a reader stops in a crossfade.
+        if (!manual && chapters.some(chapter => Math.abs(progress - chapter.start) < 0.028 && chapter.start > 0)) {
+          settle = window.setTimeout(() => paintStage(stage, progress, index, false, false), 160)
+        }
       }
+      sceneRef.current?.setProgress(progress)
     }
 
     function scheduleScroll() {
@@ -151,7 +171,7 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
         scene.canvas.addEventListener('webglcontextlost', sceneUnavailable)
         scene.setReducedMotion(motion.matches)
         scene.setProgress(progress)
-        scene.setActive(!document.hidden)
+        scene.setActive(!document.hidden && !pausedRef.current)
       } catch {
         sceneUnavailable()
       }
@@ -159,6 +179,7 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
 
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting
+      visibleRef.current = visible
       if (!visible) {
         cancelAnimationFrame(frame)
         window.clearTimeout(settle)
@@ -169,7 +190,7 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
 
       cancelAnimationFrame(frame)
       readScroll()
-      sceneRef.current?.setActive(!document.hidden)
+      sceneRef.current?.setActive(!document.hidden && !pausedRef.current)
       if (factory) enter()
       else if (!requested) {
         requested = true
@@ -201,7 +222,7 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
     }
 
     function updateVisibility() {
-      sceneRef.current?.setActive(visible && !document.hidden)
+      sceneRef.current?.setActive(visible && !document.hidden && !pausedRef.current)
     }
 
     window.addEventListener('scroll', scheduleScroll, { passive: true })
@@ -250,8 +271,8 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
   const scrollHint = zh ? '向下滚动探索' : 'Scroll to explore'
   const telemetry = view === 'static' ? (zh ? '静态展示' : 'Static view') : (zh ? '模拟遥测' : 'Simulated telemetry')
   const glass = dark
-    ? 'border-white/[0.14] bg-[#101823]/90 shadow-[0_18px_52px_-20px_#0009,inset_0_1px_0_#ffffff0d]'
-    : 'border-white/80 bg-white/85 shadow-[0_18px_52px_-22px_#263d6040,inset_0_1px_0_white]'
+    ? 'border-white/[0.14] bg-[#0e1520]/94 shadow-[0_18px_52px_-20px_#0009,inset_0_1px_0_#ffffff0d]'
+    : 'border-white/80 bg-white/94 shadow-[0_18px_52px_-22px_#263d6040,inset_0_1px_0_white]'
   const accent = dark ? 'text-[#a0e7fa]' : 'text-[#17526d]'
   const quiet = dark ? 'text-[#c6d4e4]' : 'text-[#384959]'
   const chip = dark ? 'border-[#53667a] bg-[#1b2837] text-[#e0eaf7]' : 'border-[#c6d5e2] bg-[#f0f5fa] text-[#273c52]'
@@ -349,7 +370,7 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
                   id={`showcase-${item.id}-title`}
                   aria-hidden={activeBeat !== index}
                   style={chapterStyle(index)}
-                  className="col-start-1 row-start-1 self-start text-[clamp(1.25rem,3.2vw,3rem)] leading-[1.1] font-semibold tracking-[-0.045em] transition-[opacity,transform] duration-100 motion-reduce:transition-none [@media(max-height:440px)]:text-lg"
+                  className="col-start-1 row-start-1 self-start text-[clamp(1.25rem,3.2vw,3rem)] leading-[1.1] font-semibold tracking-[-0.045em] will-change-[opacity,transform] [@media(max-height:440px)]:text-lg"
                 >
                   {t(item.title, locale)}
                 </h3>
@@ -385,7 +406,7 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
               {scrollHint}
             </p>
 
-            <div className={`relative col-start-1 row-start-2 grid min-w-0 rounded-[1.35rem] border backdrop-blur-md lg:row-start-1 lg:self-center lg:rounded-3xl ${glass}`}>
+            <div className={`relative col-start-1 row-start-2 grid min-w-0 rounded-[1.35rem] border lg:row-start-1 lg:self-center lg:rounded-3xl ${glass}`}>
               {showcaseBeats.map((item, index) => (
                 <article
                   key={item.id}
@@ -393,7 +414,7 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
                   aria-labelledby={`showcase-${item.id}-title`}
                   aria-hidden={activeBeat !== index}
                   style={chapterStyle(index)}
-                  className={`col-start-1 row-start-1 min-w-0 self-center px-3.5 py-2.5 transition-[opacity,transform] duration-100 motion-reduce:transition-none sm:px-5 lg:p-6 [@media(max-height:440px)]:py-2 ${activeBeat !== index ? 'pointer-events-none' : ''}`}
+                  className={`col-start-1 row-start-1 min-w-0 self-center px-3.5 py-2.5 will-change-[opacity,transform] sm:px-5 lg:p-6 [@media(max-height:440px)]:py-2 ${activeBeat !== index ? 'pointer-events-none' : ''}`}
                 >
                   <p className={`flex items-center gap-2 font-mono text-[10px] leading-tight font-semibold tracking-[0.08em] uppercase lg:text-[11px] ${accent}`}>
                     <span aria-hidden="true" className="h-px w-3.5 bg-current lg:w-5" />
@@ -411,7 +432,7 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
             </div>
 
             <div role="group" aria-label={chapterLabel} className="col-start-3 row-start-1 hidden items-center justify-end lg:flex">
-              <div className={`flex items-stretch gap-2 rounded-full border p-1.5 pl-2.5 backdrop-blur-md ${glass}`}>
+              <div className={`flex items-stretch gap-2 rounded-full border p-1.5 pl-2.5 ${glass}`}>
                 <div className={`relative my-4 w-px overflow-hidden rounded-full ${dark ? 'bg-[#607489]' : 'bg-[#a5bbcf]'}`} aria-hidden="true">
                   <div
                     className={`absolute inset-0 origin-top ${dark ? 'bg-[#9ee9ff] shadow-[0_0_7px_#64dcfb]' : 'bg-[#136080]'}`}
@@ -423,14 +444,14 @@ export function MotionTrackShowcase({ theme, locale, scrollTo, onOpenCaseStudy }
             </div>
           </div>
 
-          <footer className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1.5 rounded-2xl border p-1.5 backdrop-blur-md sm:gap-x-3 sm:p-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:rounded-full lg:pl-4 ${glass}`}>
+          <footer className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1.5 rounded-2xl border p-1.5 sm:gap-x-3 sm:p-2 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:rounded-full lg:pl-4 ${glass}`}>
             <div className="col-span-2 grid min-w-0 lg:col-span-1 [@media(max-height:440px)]:hidden">
               {showcaseBeats.map((item, index) => (
                 <ul
                   key={item.id}
                   aria-hidden={activeBeat !== index}
                   style={{ opacity: chapterStyle(index).opacity }}
-                  className="col-start-1 row-start-1 flex flex-wrap content-center items-center gap-1 px-0.5 py-0.5 transition-opacity duration-100 motion-reduce:transition-none sm:gap-1.5"
+                  className="col-start-1 row-start-1 flex flex-wrap content-center items-center gap-1 px-0.5 py-0.5 sm:gap-1.5"
                 >
                   {item.chips.map(entry => (
                     <li key={t(entry, 'en')} className={`rounded-full border px-1.5 py-0.5 font-mono text-[9px] leading-tight font-medium sm:px-2.5 sm:py-1 sm:text-[10px] ${chip}`}>

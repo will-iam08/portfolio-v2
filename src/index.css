@@ -66,36 +66,28 @@
   --shadow-card:
     inset 0 1px 0 rgb(255 255 255 / 0.85),
     0 0 0 1px rgb(15 23 42 / 0.05),
-    0 1px 2px rgb(15 23 42 / 0.04),
-    0 6px 12px -4px rgb(15 23 42 / 0.05),
-    0 18px 32px -12px rgb(15 23 42 / 0.09),
-    0 36px 64px -32px rgb(15 23 42 / 0.14);
+    0 8px 22px -10px rgb(15 23 42 / 0.12);
   --shadow-card-hover:
     inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 0 0 1px rgb(15 23 42 / 0.07),
-    0 2px 4px rgb(15 23 42 / 0.05),
-    0 12px 24px -6px rgb(15 23 42 / 0.09),
-    0 30px 52px -14px rgb(15 23 42 / 0.15),
-    0 56px 90px -36px rgb(15 23 42 / 0.22);
+    0 0 0 1px rgb(15 23 42 / 0.08),
+    0 18px 36px -14px rgb(15 23 42 / 0.18);
   --shadow-glass:
     inset 0 1px 0 rgb(255 255 255 / 0.75),
     0 0 0 1px rgb(15 23 42 / 0.07),
-    0 8px 24px -8px rgb(15 23 42 / 0.12),
-    0 24px 48px -24px rgb(15 23 42 / 0.16);
+    0 12px 28px -12px rgb(15 23 42 / 0.16);
   --shadow-sheet:
-    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    inset 0 1px 0 rgb(255 255 255 / 0.75),
     0 0 0 1px rgb(15 23 42 / 0.08),
-    0 12px 32px -8px rgb(15 23 42 / 0.2),
-    0 32px 96px -16px rgb(15 23 42 / 0.38);
+    0 24px 64px -16px rgb(15 23 42 / 0.32);
 
   /* Glass: only where content passes behind it (nav, pills, player, sheets) ---- */
-  --glass-bg: rgb(255 255 255 / 0.68);
-  --nav-bg: rgb(247 248 250 / 0.72);
-  --nav-bg-scrolled: rgb(247 248 250 / 0.86);
+  --glass-bg: rgb(255 255 255 / 0.8);
+  --nav-bg: rgb(247 248 250 / 0.78);
+  --nav-bg-scrolled: rgb(247 248 250 / 0.9);
   --nav-edge: rgb(15 23 42 / 0.06);
-  --nav-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 10px 30px -14px rgb(15 23 42 / 0.2);
-  --sheet-bg: rgb(255 255 255 / 0.84);
-  --scrim: rgb(8 12 20 / 0.38);
+  --nav-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 8px 24px -12px rgb(15 23 42 / 0.18);
+  --sheet-bg: rgb(255 255 255 / 0.94);
+  --scrim: rgb(8 12 20 / 0.44);
 
   /* Buttons ------------------------------------------------------------------ */
   --btn-primary-top: #232830;
@@ -143,8 +135,8 @@
   --accent-fg: #38bdf8;
   --accent-2: #818cf8;
 
-  --surface: rgb(17 21 28 / 0.78);
-  --surface-blur: blur(24px) saturate(1.5);
+  --surface: linear-gradient(180deg, #131822 0%, #0e121a 100%);
+  --surface-blur: none;
   --surface-inset: rgb(255 255 255 / 0.04);
   --surface-inset-ring: rgb(255 255 255 / 0.07);
   --inset-edge: rgb(255 255 255 / 0.05);
@@ -152,35 +144,27 @@
   --shadow-card:
     inset 0 1px 0 rgb(255 255 255 / 0.08),
     0 0 0 1px rgb(255 255 255 / 0.06),
-    0 1px 2px rgb(0 0 0 / 0.5),
-    0 10px 20px -6px rgb(0 0 0 / 0.45),
-    0 28px 48px -16px rgb(0 0 0 / 0.6),
-    0 48px 90px -36px rgb(0 0 0 / 0.7);
+    0 14px 32px -14px rgb(0 0 0 / 0.65);
   --shadow-card-hover:
     inset 0 1px 0 rgb(255 255 255 / 0.12),
-    0 0 0 1px rgb(56 189 248 / 0.22),
-    0 2px 4px rgb(0 0 0 / 0.5),
-    0 16px 32px -8px rgb(0 0 0 / 0.5),
-    0 40px 70px -20px rgb(0 0 0 / 0.65),
-    0 0 56px -20px rgb(56 189 248 / 0.3);
+    0 0 0 1px rgb(56 189 248 / 0.24),
+    0 22px 44px -16px rgb(0 0 0 / 0.75);
   --shadow-glass:
     inset 0 1px 0 rgb(255 255 255 / 0.1),
     0 0 0 1px rgb(255 255 255 / 0.08),
-    0 10px 28px -8px rgb(0 0 0 / 0.55),
-    0 28px 56px -24px rgb(0 0 0 / 0.6);
+    0 14px 32px -12px rgb(0 0 0 / 0.6);
   --shadow-sheet:
     inset 0 1px 0 rgb(255 255 255 / 0.09),
     0 0 0 1px rgb(255 255 255 / 0.09),
-    0 16px 40px -8px rgb(0 0 0 / 0.6),
-    0 40px 110px -20px rgb(0 0 0 / 0.85);
+    0 28px 72px -18px rgb(0 0 0 / 0.82);
 
-  --glass-bg: rgb(17 21 28 / 0.72);
-  --nav-bg: rgb(6 8 12 / 0.62);
-  --nav-bg-scrolled: rgb(6 8 12 / 0.8);
+  --glass-bg: rgb(17 21 28 / 0.82);
+  --nav-bg: rgb(6 8 12 / 0.74);
+  --nav-bg-scrolled: rgb(6 8 12 / 0.88);
   --nav-edge: rgb(255 255 255 / 0.07);
-  --nav-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 12px 36px -14px rgb(0 0 0 / 0.7);
-  --sheet-bg: rgb(13 17 24 / 0.84);
-  --scrim: rgb(2 4 8 / 0.56);
+  --nav-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 10px 28px -12px rgb(0 0 0 / 0.65);
+  --sheet-bg: rgb(13 17 24 / 0.94);
+  --scrim: rgb(2 4 8 / 0.62);
 
   --btn-primary-top: #ffffff;
   --btn-primary-bottom: #dde5ee;
@@ -325,15 +309,22 @@ html[data-scroll-locked] {
   background: var(--sheet-bg);
   color: var(--ink);
   box-shadow: var(--shadow-sheet);
-  -webkit-backdrop-filter: blur(44px) saturate(1.7);
-  backdrop-filter: blur(44px) saturate(1.7);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  will-change: transform, opacity;
 }
 
 .site-dialog::backdrop {
   background: var(--scrim);
-  -webkit-backdrop-filter: blur(10px) saturate(1.1);
-  backdrop-filter: blur(10px) saturate(1.1);
-  animation: backdrop-in 380ms var(--ease-out-expo) both;
+  animation: backdrop-in 280ms var(--ease-out-expo) both;
+}
+
+.site-dialog[data-closing='true']::backdrop {
+  animation: backdrop-out 260ms var(--ease-out-expo) both;
+}
+
+.site-dialog--palette[data-closing='true']::backdrop {
+  animation-duration: 180ms;
 }
 
 /* A floating sheet, inset from the edges like a macOS panel: fully rounded, never flush. */
@@ -343,7 +334,11 @@ html[data-scroll-locked] {
   width: calc(100% - 1rem);
   height: calc(100dvh - 1rem);
   border-radius: 1.5rem;
-  animation: drawer-enter 560ms var(--ease-sheet) both;
+  animation: drawer-enter 440ms var(--ease-sheet) both;
+}
+.site-dialog--drawer[data-closing='true'] {
+  pointer-events: none;
+  animation: drawer-exit 320ms var(--ease-sheet) both;
 }
 @media (min-width: 40rem) {
   .site-dialog--drawer {
@@ -362,7 +357,11 @@ html[data-scroll-locked] {
   max-height: calc(100dvh - var(--dialog-top) - 1rem);
   overflow: auto;
   border-radius: 1.25rem;
-  animation: palette-enter 300ms var(--ease-out-expo) both;
+  animation: palette-enter 240ms var(--ease-out-expo) both;
+}
+.site-dialog--palette[data-closing='true'] {
+  pointer-events: none;
+  animation: palette-exit 180ms var(--ease-out-expo) both;
 }
 
 .site-dialog--palette > div {
@@ -370,15 +369,27 @@ html[data-scroll-locked] {
 }
 
 @keyframes drawer-enter {
-  from { transform: translateX(calc(100% + 1.5rem)) scale(0.985); }
+  from { transform: translate3d(calc(100% + 1.5rem), 0, 0) scale(0.985); opacity: 0.85; }
+}
+
+@keyframes drawer-exit {
+  to { transform: translate3d(calc(100% + 1.5rem), 0, 0) scale(0.985); opacity: 0; }
 }
 
 @keyframes palette-enter {
-  from { transform: translateY(-0.75rem) scale(0.97); }
+  from { transform: translate3d(0, -0.75rem, 0) scale(0.97); opacity: 0; }
+}
+
+@keyframes palette-exit {
+  to { transform: translate3d(0, -0.5rem, 0) scale(0.96); opacity: 0; }
 }
 
 @keyframes backdrop-in {
   from { opacity: 0; }
+}
+
+@keyframes backdrop-out {
+  to { opacity: 0; }
 }
 
 /* ---------------------------------------------------------------------------
@@ -491,8 +502,8 @@ html[lang='zh-CN'] .text-lead {
   .glass {
     background: var(--glass-bg);
     box-shadow: var(--shadow-glass);
-    -webkit-backdrop-filter: blur(24px) saturate(1.6);
-    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(12px) saturate(1.3);
+    backdrop-filter: blur(12px) saturate(1.3);
   }
 
   /* ---- Navigation bar: the frosted layer is a sibling of the menu, so the menu's own
@@ -500,9 +511,9 @@ html[lang='zh-CN'] .text-lead {
   .nav-glass {
     background: var(--nav-bg);
     box-shadow: 0 1px 0 var(--nav-edge);
-    -webkit-backdrop-filter: blur(32px) saturate(1.6);
-    backdrop-filter: blur(32px) saturate(1.6);
-    transition: background-color 360ms var(--ease-out-expo), box-shadow 360ms var(--ease-out-expo);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+    transition: background-color 280ms var(--ease-out-expo), box-shadow 280ms var(--ease-out-expo);
   }
   [data-scrolled='true'] > .nav-glass {
     background: var(--nav-bg-scrolled);
@@ -560,8 +571,6 @@ html[lang='zh-CN'] .text-lead {
       inset 0 1px 0 var(--inset-edge),
       inset 0 0 0 1px var(--btn-ghost-ring),
       0 1px 2px rgb(15 23 42 / 0.05);
-    -webkit-backdrop-filter: blur(20px) saturate(1.5);
-    backdrop-filter: blur(20px) saturate(1.5);
   }
   .btn-glass:hover {
     background: var(--btn-ghost-bg-hover);
@@ -892,14 +901,6 @@ html[lang='zh-CN'] .text-lead {
 @keyframes status-ping {
   from { transform: scale(1); opacity: 0.55; }
   to { transform: scale(3.4); opacity: 0; }
-}
-
-/* Mobile menu settles in (transform only) */
-#mobile-menu:not([hidden]) {
-  animation: menu-enter 320ms var(--ease-out-expo) both;
-}
-@keyframes menu-enter {
-  from { transform: translateY(-0.5rem) scale(0.985); }
 }
 
 /* Showcase placeholder while the 3D chapter loads: a slow sheen across a quiet stage */

@@ -23,9 +23,10 @@ const arrow: Variants = {
 
 const groupLabel = 'text-[13px] font-semibold text-muted'
 
-export function ProjectDrawer({ project, locale, onClose }: {
+export function ProjectDrawer({ project, locale, closing = false, onClose }: {
   project: Project
   locale: Locale
+  closing?: boolean
   onClose: () => void
 }) {
   const zh = locale === 'zh'
@@ -40,7 +41,7 @@ export function ProjectDrawer({ project, locale, onClose }: {
         <motion.button
           data-initial-focus
           type="button"
-          onClick={onClose}
+          onClick={() => { if (!closing) onClose() }}
           whileTap={{ scale: 0.94 }}
           transition={PRESS}
           aria-label={zh ? '关闭项目详情' : 'Close case study'}
@@ -67,6 +68,7 @@ export function ProjectDrawer({ project, locale, onClose }: {
                 media={project.media}
                 locale={locale}
                 variant="theater"
+                paused={closing}
                 label={zh ? `${title}演示视频` : `${title} showcase video`}
               />
             </motion.div>

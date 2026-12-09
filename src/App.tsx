@@ -83,10 +83,19 @@ function ReadyProbe({ onReady }: { onReady: () => void }) {
 export default function App() {
   const { theme, toggleTheme, locale, toggleLocale } = usePreferences()
   const [overlay, setOverlay] = useState<Overlay | null>(null)
-  const scrollTo = useSmoothScroll(overlay !== null)
+  const [overlayClosing, setOverlayClosing] = useState(false)
+  const overlayRef = useRef<Overlay | null>(overlay)
+  const overlayClosingRef = useRef(overlayClosing)
+  const overlayActive = overlay !== null && !overlayClosing
+  const scrollTo = useSmoothScroll(overlayActive)
   const [copyStatus, setCopyStatus] = useState<{ kind: 'copied' | 'failed'; address: string } | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
   const visitorScrolled = useRef(false)
+
+  useLayoutEffect(() => {
+    overlayRef.current = overlay
+    overlayClosingRef.current = overlayClosing
+  }, [overlay, overlayClosing])
 
   const alignToHash = useCallback(() => {
     const id = window.location.hash.slice(1)
@@ -119,7 +128,14 @@ export default function App() {
       if (event.isComposing || event.altKey || event.shiftKey) return
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        if (!event.repeat) setOverlay(current => current?.kind === 'palette' ? null : { kind: 'palette' })
+        if (!event.repeat) {
+          if (overlayRef.current?.kind === 'palette' && !overlayClosingRef.current) {
+            setOverlayClosing(true)
+          } else {
+            setOverlayClosing(false)
+            setOverlay({ kind: 'palette' })
+          }
+        }
       }
     }
     window.addEventListener('keydown', openCommands)
@@ -151,8 +167,25 @@ export default function App() {
     scrollTo(id === 'top' ? 0 : target)
   }, [scrollTo])
 
-  const selectProject = useCallback((project: Project) => setOverlay({ kind: 'drawer', project }), [])
-  const closeOverlay = useCallback(() => setOverlay(null), [])
+  const selectProject = useCallback((project: Project) => {
+    setOverlayClosing(false)
+    setOverlay({ kind: 'drawer', project })
+  }, [])
+  const openPalette = useCallback(() => {
+    setOverlayClosing(false)
+    setOverlay({ kind: 'palette' })
+  }, [])
+  const requestCloseOverlay = useCallback(() => {
+    if (overlayRef.current) setOverlayClosing(true)
+  }, [])
+  const finishCloseOverlay = useCallback(() => {
+    setOverlayClosing(false)
+    setOverlay(null)
+  }, [])
+  const closeOverlayImmediate = useCallback(() => {
+    setOverlayClosing(false)
+    setOverlay(null)
+  }, [])
   const openCaseStudy = useCallback(() => {
     if (motionTrack) selectProject(motionTrack)
   }, [selectProject])
@@ -180,14 +213,14 @@ export default function App() {
           shortcut={shortcut}
           onToggleTheme={switchTheme}
           onToggleLocale={toggleLocale}
-          onOpenPalette={() => setOverlay({ kind: 'palette' })}
+          onOpenPalette={openPalette}
           onNavigate={navigate}
         />
 
         <main id="main-content" tabIndex={-1}>
-          <Hero theme={theme} locale={locale} copied={copiedEmail === profile.email} onCopyEmail={() => handleCopyEmail(profile.email)} />
+          <Hero theme={theme} locale={locale} copied={copiedEmail === profile.email} onCopyEmail={() => handleCopyEmail(profile.email)} paused={overlayActive} />
           <Suspense fallback={<ShowcaseSkeleton zh={zh} />}>
-            <MotionTrackShowcase theme={theme} locale={locale} scrollTo={scrollTo} onOpenCaseStudy={openCaseStudy} />
+            <MotionTrackShowcase theme={theme} locale={locale} scrollTo={scrollTo} onOpenCaseStudy={openCaseStudy} paused={overlayActive} />
             <ReadyProbe onReady={realignAfterShowcase} />
           </Suspense>
           <ProjectsSection
@@ -203,21 +236,25 @@ export default function App() {
 
         {overlay && (
           <Modal
+            key={overlay.kind}
             kind={overlay.kind}
             titleId={overlay.kind === 'drawer' ? 'project-drawer-title' : 'command-palette-title'}
-            onClose={closeOverlay}
+            closing={overlayClosing}
+            onClose={requestCloseOverlay}
+            onExited={finishCloseOverlay}
           >
             {overlay.kind === 'drawer' ? (
-              <ProjectDrawer project={overlay.project} locale={locale} onClose={closeOverlay} />
+              <ProjectDrawer project={overlay.project} locale={locale} closing={overlayClosing} onClose={requestCloseOverlay} />
             ) : (
               <CommandPalette
-                onClose={closeOverlay}
+                closing={overlayClosing}
+                onClose={requestCloseOverlay}
                 locale={locale}
                 theme={theme}
                 projects={projects}
                 onSelectProject={selectProject}
                 onNavigate={id => {
-                  flushSync(closeOverlay)
+                  flushSync(closeOverlayImmediate)
                   navigate(id)
                 }}
                 onToggleTheme={switchTheme}

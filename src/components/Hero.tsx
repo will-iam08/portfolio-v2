@@ -17,6 +17,7 @@ type HeroProps = {
   locale: Locale
   copied: boolean
   onCopyEmail: () => void
+  paused?: boolean
 }
 
 const EASE = [0.22, 1, 0.36, 1] as const
@@ -83,7 +84,7 @@ function Headline({ text, zh }: { text: string; zh: boolean }) {
   )
 }
 
-export function Hero({ theme, locale, copied, onCopyEmail }: HeroProps) {
+export function Hero({ theme, locale, copied, onCopyEmail, paused = false }: HeroProps) {
   const zh = locale === 'zh'
   const sectionRef = useRef<HTMLElement>(null)
   const reduced = useReducedMotion()
@@ -275,7 +276,7 @@ export function Hero({ theme, locale, copied, onCopyEmail }: HeroProps) {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-[5%] -bottom-5 h-14 rounded-[50%] bg-accent/30 opacity-60 blur-2xl dark:opacity-45"
               />
-              <SignalStrip theme={theme} locale={locale} />
+              <SignalStrip theme={theme} locale={locale} paused={paused} />
             </motion.div>
           </motion.div>
         </motion.div>

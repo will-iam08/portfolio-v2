@@ -15,6 +15,8 @@ type ProjectVideoPreviewProps = {
    * hidden, or the visitor prefers reduced motion.
    */
   active?: boolean
+  /** Forces playback to pause (e.g. while a parent modal or drawer is closing). */
+  paused?: boolean
   /** Accessible name for the theater region (the project title). */
   label?: string
   className?: string
@@ -96,7 +98,7 @@ function useManagedPlayback(
    Card: a purely visual preview. Nothing in here is focusable or announced, so it can live
    inside a card without nesting an interactive element in another one.
    --------------------------------------------------------------------------- */
-function CardPreview({ media, locale, active = false, className = '' }: ProjectVideoPreviewProps) {
+function CardPreview({ media, locale, active = false, paused = false, className = '' }: ProjectVideoPreviewProps) {
   const zh = locale === 'zh'
   const stageRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -105,7 +107,7 @@ function CardPreview({ media, locale, active = false, className = '' }: ProjectV
   const visible = useDocumentVisible()
   const [failed, setFailed] = useState(false)
 
-  const shouldPlay = active && onScreen && visible && !reduced && !failed
+  const shouldPlay = !paused && active && onScreen && visible && !reduced && !failed
   const { playing, mediaProps } = useManagedPlayback(videoRef, shouldPlay)
 
   return (
@@ -123,7 +125,7 @@ function CardPreview({ media, locale, active = false, className = '' }: ProjectV
           muted
           loop
           playsInline
-          preload="metadata"
+          preload="none"
           tabIndex={-1}
           disablePictureInPicture
           disableRemotePlayback
@@ -141,7 +143,7 @@ function CardPreview({ media, locale, active = false, className = '' }: ProjectV
       <span className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_rgb(255_255_255/0.16),inset_0_0_0_1px_rgb(255_255_255/0.07)]" />
 
       {!failed && (
-        <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-black/60 py-1 pr-3 pl-2.5 font-mono text-[11px] font-medium text-white ring-1 ring-white/15 backdrop-blur-md">
+        <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-black/72 py-1 pr-3 pl-2.5 font-mono text-[11px] font-medium text-white ring-1 ring-white/15">
           <span className="relative flex size-1.5 shrink-0">
             {/* Remounts on each play, so it pulses twice then rests (WCAG 2.2.2) */}
             {playing && <span className="status-ping absolute inset-0 rounded-full bg-cyan-300" />}
@@ -154,7 +156,7 @@ function CardPreview({ media, locale, active = false, className = '' }: ProjectV
       )}
 
       {/* Expand cue: appears when the card is touched. Always shown where there is no hover. */}
-      <span className="absolute top-3 right-3 grid size-7 translate-y-1 scale-90 place-items-center rounded-full bg-black/50 text-white opacity-0 ring-1 ring-white/15 backdrop-blur-md transition duration-500 ease-out group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-has-[:focus-visible]:translate-y-0 group-has-[:focus-visible]:scale-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100">
+      <span className="absolute top-3 right-3 grid size-7 translate-y-1 scale-90 place-items-center rounded-full bg-black/72 text-white opacity-0 ring-1 ring-white/15 transition duration-500 ease-out group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-has-[:focus-visible]:translate-y-0 group-has-[:focus-visible]:scale-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100">
         <Maximize2 size={13} strokeWidth={2} />
       </span>
     </div>
@@ -180,7 +182,7 @@ function ControlButton({ label, onClick, children }: { label: string; onClick: (
   )
 }
 
-function TheaterPreview({ media, locale, label, className = '' }: ProjectVideoPreviewProps) {
+function TheaterPreview({ media, locale, label, paused = false, className = '' }: ProjectVideoPreviewProps) {
   const zh = locale === 'zh'
   const stageRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -198,7 +200,7 @@ function TheaterPreview({ media, locale, label, className = '' }: ProjectVideoPr
   const [elapsed, setElapsed] = useState(0)
   const [duration, setDuration] = useState(fallbackDuration)
 
-  const shouldPlay = wantsPlay && onScreen && visible && !failed
+  const shouldPlay = !paused && wantsPlay && onScreen && visible && !failed
   const { playing, mediaProps } = useManagedPlayback(videoRef, shouldPlay)
 
   const paint = useCallback((time: number, total: number) => {

@@ -148,6 +148,16 @@ export const projects: Project[] = [
         href: 'https://github.com/will-iam08/myinternshipnotebook',
       },
     ],
+    media: {
+      videoMp4: `${import.meta.env.BASE_URL}projects/internship-notebook/demo-tour.mp4`,
+      videoWebm: `${import.meta.env.BASE_URL}projects/internship-notebook/demo-tour.webm`,
+      poster: `${import.meta.env.BASE_URL}projects/internship-notebook/poster.jpg`,
+      duration: '0:24',
+      caption: {
+        en: 'Product tour: offline Kanban tracker, 150-listing daily feed, and Supabase RLS sync',
+        zh: '产品演示：离线看板追踪、每日 150 条岗位流与 Supabase RLS 云同步',
+      },
+    },
   },
 
   {
@@ -211,6 +221,15 @@ export const projects: Project[] = [
         href: 'https://github.com/will-iam08/Pebble-Personal-Ai-Tutor',
       },
     ],
+    media: {
+      videoMp4: `${import.meta.env.BASE_URL}projects/pebble/pebble-showcase.mp4`,
+      poster: `${import.meta.env.BASE_URL}projects/pebble/screenshot.png`,
+      duration: '0:09',
+      caption: {
+        en: 'Chrome MV3 Side Panel walkthrough: active-recall tutoring, KaTeX math, and FSRS-4.5 flashcards',
+        zh: 'Chrome MV3 侧边栏演示：主动回忆辅导、KaTeX 公式渲染与 FSRS-4.5 闪卡',
+      },
+    },
   },
 
   {
@@ -274,6 +293,15 @@ export const projects: Project[] = [
         href: 'https://github.com/will-iam08/motiontrack',
       },
     ],
+    media: {
+      videoMp4: `${import.meta.env.BASE_URL}projects/motion-track/motion-track-demo.mp4`,
+      poster: `${import.meta.env.BASE_URL}projects/motion-track/poster.png`,
+      duration: '0:31',
+      caption: {
+        en: '31-second walkthrough: sensor telemetry, live forearm set, and Patient/Doctor/Admin portals',
+        zh: '31 秒全流程演示：传感器遥测、实时计数训练与患者/医生/管理员三端门户',
+      },
+    },
   },
 
   {
@@ -351,6 +379,15 @@ export const projects: Project[] = [
         href: 'https://github.com/will-iam08',
       },
     ],
+    media: {
+      videoMp4: `${import.meta.env.BASE_URL}projects/hardware-lab/hardware-lab-showcase.mp4`,
+      poster: `${import.meta.env.BASE_URL}projects/hardware-lab/stealth-bike-wiring-draft.jpg`,
+      duration: '0:11',
+      caption: {
+        en: 'Architecture reel: Stealth Bike VESC/OLED wiring draft and Mini Smart Factory sorting pipeline',
+        zh: '工程架构短片：Stealth Bike VESC/OLED 接线草图与 Mini Smart Factory 分拣流水线',
+      },
+    },
   },
 ]
 

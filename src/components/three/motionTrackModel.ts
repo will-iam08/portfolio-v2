@@ -3,8 +3,7 @@ import type { Theme } from '../../types/portfolio'
 import { buildHardware, makeCanvas, paintTexture } from './motionTrackHardware'
 import type { OwnResource } from './motionTrackHardware'
 
-const { clamp, lerp, smoothstep } = THREE.MathUtils
-const syncDuration = 1.8
+const { clamp, euclideanModulo, lerp, smoothstep } = THREE.MathUtils
 const digits = ['012345', '12', '01643', '01236', '5612', '05623', '056234', '012', '0123456', '051263']
 const segments = [
   [18, 8, 91, 8], [101, 21, 101, 82], [101, 105, 101, 166],
@@ -22,7 +21,7 @@ function bluetooth(ctx: CanvasRenderingContext2D, x: number, y: number, size: nu
   ctx.stroke()
 }
 
-function drawOled(ctx: CanvasRenderingContext2D, reps: number, synced: boolean) {
+function drawOled(ctx: CanvasRenderingContext2D, reps: number, synced: boolean, phase: number, effort: number) {
   const background = ctx.createLinearGradient(0, 0, 320, 420)
   background.addColorStop(0, '#122f40')
   background.addColorStop(0.6, '#0a1f2c')
@@ -34,12 +33,12 @@ function drawOled(ctx: CanvasRenderingContext2D, reps: number, synced: boolean) 
   ctx.strokeRect(14, 14, 292, 392)
 
   ctx.fillStyle = '#45808d'
+  ctx.globalAlpha = 0.17
+  ctx.beginPath()
   for (let y = 56; y < 376; y += 8) {
-    for (let x = 30; x < 296; x += 8) {
-      ctx.globalAlpha = 0.17
-      ctx.fillRect(x, y, 2, 2)
-    }
+    for (let x = 30; x < 296; x += 8) ctx.rect(x, y, 2, 2)
   }
+  ctx.fill()
   ctx.globalAlpha = 1
 
   ctx.strokeStyle = synced ? '#88f4f4' : '#45707a'
@@ -65,10 +64,21 @@ function drawOled(ctx: CanvasRenderingContext2D, reps: number, synced: boolean) 
     ctx.fillStyle = i < reps ? '#75e5eb' : '#2b4b5b'
     ctx.fillRect(39 + i * 21, 311, 12, 10)
   }
-  ctx.font = '22px monospace'
-  ctx.fillStyle = '#65b8c4'
+  ctx.strokeStyle = '#7eeaf2'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  for (let x = 38; x <= 282; x += 4) {
+    const wave = Math.sin(x * 0.073 - phase) + 0.39 * Math.sin(x * 0.17 + phase * 1.5)
+    const envelope = Math.sin((x - 38) / 244 * Math.PI)
+    const y = 355 + wave * envelope * (7 + effort * 16)
+    if (x === 38) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+  ctx.stroke()
+  ctx.font = '18px monospace'
+  ctx.fillStyle = '#83c7d0'
   ctx.textAlign = 'right'
-  ctx.fillText('/12', 284, 369)
+  ctx.fillText('/12', 284, 391)
 }
 
 function studioEnvironment(own: OwnResource) {
@@ -92,7 +102,7 @@ function studioEnvironment(own: OwnResource) {
   return map
 }
 
-function makeShadow(own: OwnResource) {
+function makeGround(own: OwnResource) {
   const map = paintTexture(own, 128, 128, ctx => {
     const gradient = ctx.createRadialGradient(64, 64, 7, 64, 64, 64)
     gradient.addColorStop(0, '#ffffffee')
@@ -101,10 +111,11 @@ function makeShadow(own: OwnResource) {
     ctx.fillStyle = gradient
     ctx.fillRect(0, 0, 128, 128)
   })
-  const material = own(new THREE.MeshBasicMaterial({
-    map, color: 0x162638, transparent: true, depthWrite: false, toneMapped: false,
-  }))
-  return new THREE.Mesh(own(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), material)
+  const geometry = own(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
+  const makePlane = () => new THREE.Mesh(geometry, own(new THREE.MeshBasicMaterial({
+    map, transparent: true, depthWrite: false, toneMapped: false,
+  })))
+  return { shadow: makePlane(), reflection: makePlane() }
 }
 
 function makeAxes(own: OwnResource) {
@@ -113,8 +124,11 @@ function makeAxes(own: OwnResource) {
   const head = own(new THREE.ConeGeometry(0.055, 0.13, 12))
   const up = new THREE.Vector3(0, 1, 0)
   const directions = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), up]
-  const colors = ['#ea7165', '#61b39a', '#5f9df2']
+  const colors = ['#f79680', '#68e3bf', '#70b4ff']
   const materials: (THREE.MeshBasicMaterial | THREE.SpriteMaterial)[] = []
+  const sweeps: THREE.Group[] = []
+  const forward = new THREE.Vector3(0, 0, 1)
+  const tracer = own(new THREE.SphereGeometry(0.039, 10, 8))
   for (const [index, direction] of directions.entries()) {
     const color = colors[index]
     const solid = own(new THREE.MeshBasicMaterial({ color, transparent: true, toneMapped: false }))
@@ -140,8 +154,20 @@ function makeAxes(own: OwnResource) {
     sprite.scale.setScalar(0.232)
     group.add(sprite)
     materials.push(solid, label)
+
+    const orbit = new THREE.Group()
+    orbit.quaternion.setFromUnitVectors(forward, direction)
+    const sweep = new THREE.Group()
+    const radius = 0.66 + index * 0.125
+    const arc = own(new THREE.TorusGeometry(radius, 0.009, 6, 52, Math.PI * 1.45))
+    const tip = new THREE.Mesh(tracer, solid)
+    tip.position.x = radius
+    sweep.add(new THREE.Mesh(arc, solid), tip)
+    orbit.add(sweep)
+    group.add(orbit)
+    sweeps.push(sweep)
   }
-  return { group, materials }
+  return { group, materials, sweeps }
 }
 
 function makeReceiver(own: OwnResource) {
@@ -235,7 +261,25 @@ function makeBusPair(
   return { group, update }
 }
 
-export function createMotionTrackScene(container: HTMLElement, initialTheme: Theme) {
+function fitPoints(object: THREE.Object3D) {
+  const { min, max } = new THREE.Box3().setFromObject(object)
+  const corners = []
+  for (const x of [min.x, max.x]) {
+    for (const y of [min.y, max.y]) {
+      for (const z of [min.z, max.z]) corners.push(new THREE.Vector3(x, y, z))
+    }
+  }
+  return { object, corners }
+}
+
+function separation(progress: number, delay: number) {
+  return smoothstep(progress, 0.24 + delay, 0.39 + delay)
+    * (1 - smoothstep(progress, 0.527 - delay * 0.52, 0.622 - delay * 0.46))
+}
+
+export function createMotionTrackScene(
+  container: HTMLElement, framing: HTMLElement, initialTheme: Theme, onFirstFrame: () => void,
+) {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true })
   if (!gl) throw new Error('WebGL 2 is unavailable')
@@ -273,7 +317,7 @@ export function createMotionTrackScene(container: HTMLElement, initialTheme: The
     canvas.setAttribute('aria-hidden', 'true')
 
     const scene = new THREE.Scene()
-    const camera = new THREE.OrthographicCamera(-3, 3, 3, -3, 0.1, 38)
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.08, 200)
     const sky = new THREE.HemisphereLight(0xf3f7ff, 0x848a91, 1)
     const key = new THREE.DirectionalLight(0xfff3de, 2.9)
     const rim = new THREE.DirectionalLight(0x95d6ec, 2.3)
@@ -291,26 +335,31 @@ export function createMotionTrackScene(container: HTMLElement, initialTheme: The
     }
 
     const root = new THREE.Group()
-    const shadow = makeShadow(own)
-    scene.add(shadow, root)
+    const { shadow, reflection } = makeGround(own)
+    scene.add(shadow, reflection, root)
     const display = makeCanvas(320, 420)
     const displayMap = own(new THREE.CanvasTexture(display.canvas))
     displayMap.colorSpace = THREE.SRGBColorSpace
     displayMap.anisotropy = Math.min(output.capabilities.getMaxAnisotropy(), 8)
-    const { base, cover, straps, battery, logic, imu, oled, sensorPins, displayPins } = buildHardware(own, displayMap)
+    const hardware = buildHardware(own, displayMap)
+    const { base, cover, rearStrap, frontStrap, battery, logic, imu, oled, led, statusLight } = hardware
+    const layers = [base, rearStrap, frontStrap, battery, logic, imu, oled, cover]
+    const layerBounds = layers.map(fitPoints)
     const axes = makeAxes(own)
-    const sensorBus = makeBusPair(own, logic, sensorPins, imu, [[0.603, 0.353, 0.162], [0.471, 0.353, 0.162]], 0x469c77)
-    const displayBus = makeBusPair(own, logic, displayPins, oled, [[0.249, 0.542, -1.23], [0.083, 0.542, -1.23]], 0x4d9bc5)
-    root.add(base, straps, battery, logic, imu, oled, cover, axes.group, sensorBus.group, displayBus.group)
+    const axesBounds = fitPoints(axes.group)
+    const sensorBus = makeBusPair(own, logic, hardware.sensorPins, imu, [[0.603, 0.353, 0.162], [0.471, 0.353, 0.162]], 0x469c77)
+    const displayBus = makeBusPair(own, logic, hardware.displayPins, oled, [[0.249, 0.542, -1.23], [0.083, 0.542, -1.23]], 0x4d9bc5)
+    root.add(...layers, axes.group, sensorBus.group, displayBus.group)
 
     const radio = new THREE.Group()
     const receiver = makeReceiver(own)
+    const receiverBounds = fitPoints(receiver)
     radio.add(receiver)
-    const ringGeometry = own(new THREE.RingGeometry(0.978, 1, 80).rotateX(-Math.PI / 2))
+    const ringGeometry = own(new THREE.RingGeometry(0.985, 1, 96).rotateX(-Math.PI / 2))
     const packetGeometry = own(new THREE.BoxGeometry(0.125, 0.049, 0.055))
     const path = new THREE.CubicBezierCurve3(
-      new THREE.Vector3(0.91, 0.64, -0.75), new THREE.Vector3(1.43, 0.84, -0.68),
-      new THREE.Vector3(1.82, -0.24, -0.19), new THREE.Vector3(2.03, -0.46, -0.10),
+      new THREE.Vector3(0.83, 0.67, -0.75), new THREE.Vector3(1.39, 0.83, -0.68),
+      new THREE.Vector3(1.72, -0.19, -0.19), new THREE.Vector3(1.98, -0.38, -0.10),
     )
     const trailMaterial = own(new THREE.LineDashedMaterial({
       color: 0x45b3ce, dashSize: 0.058, gapSize: 0.057, transparent: true, depthWrite: false, toneMapped: false,
@@ -320,108 +369,201 @@ export function createMotionTrackScene(container: HTMLElement, initialTheme: The
     radio.add(trail)
     const alongPath = new THREE.Vector3()
     const packets = Array.from({ length: 3 }, () => {
-      const material = own(new THREE.MeshBasicMaterial({ color: 0x45b3ce, transparent: true, depthWrite: false, toneMapped: false }))
+      const material = own(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }))
       const packet = new THREE.Mesh(packetGeometry, material)
+      radio.add(packet)
+      return packet
+    })
+    const rings = Array.from({ length: 4 }, () => {
+      const material = own(new THREE.MeshBasicMaterial({
+        transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+      }))
       const ring = new THREE.Mesh(ringGeometry, material)
-      radio.add(packet, ring)
-      return { packet, ring, material }
+      ring.position.set(0.48, 0.728, -0.77)
+      ring.rotation.z = -0.06
+      radio.add(ring)
+      return ring
     })
     root.add(radio)
 
-    let aspect = 1
     let width = 0
     let height = 0
     let ratio = 0
+    let frameWidth = 0
+    let frameHeight = 0
     let progress = 0
     let targetProgress = 0
+    let progressVelocity = 0
     const pointer = new THREE.Vector2()
     const targetPointer = new THREE.Vector2()
+    const focus = new THREE.Vector3()
+    const direction = new THREE.Vector3()
+    const right = new THREE.Vector3()
+    const up = new THREE.Vector3()
+    const relative = new THREE.Vector3()
+    const neutralRim = new THREE.Color()
+    const cyanRim = new THREE.Color()
+    let dark = initialTheme === 'dark'
     let reduced = false
     let active = false
+    let rendered = false
     let previousTime = 0
-    let pulseTime = 0
+    let elapsed = 0
+    let heroTime = 0
+    let syncTime = 0
     let lastReps = -1
     let lastSynced = false
+    let lastWave = -1
+
+    function fitDistance(part: ReturnType<typeof fitPoints>, horizontal: number, vertical: number) {
+      let distance = 0
+      for (const corner of part.corners) {
+        relative.copy(corner).applyMatrix4(part.object.matrixWorld).sub(focus)
+        const depth = relative.dot(direction)
+        distance = Math.max(distance,
+          depth + Math.abs(relative.dot(right)) / horizontal,
+          depth + Math.abs(relative.dot(up)) / vertical)
+      }
+      return distance
+    }
 
     function pose(delta: number) {
-      const damping = reduced ? 1 : 1 - Math.exp(-delta * 11)
-      progress = lerp(progress, targetProgress, damping)
-      if (Math.abs(progress - targetProgress) < 0.002) progress = targetProgress
-      pointer.lerp(targetPointer, damping)
+      // Integrate a critically damped spring so the camera behaves the same at different refresh rates.
+      const frequency = 23
+      const offset = progress - targetProgress
+      const rate = progressVelocity + frequency * offset
+      const decay = Math.exp(-frequency * delta)
+      progress = clamp(targetProgress + (offset + rate * delta) * decay, 0, 1)
+      progressVelocity = (progressVelocity - frequency * rate * delta) * decay
+      if (reduced || (Math.abs(progress - targetProgress) < 0.00015 && Math.abs(progressVelocity) < 0.003)) {
+        progress = targetProgress
+        progressVelocity = 0
+      }
+      pointer.lerp(targetPointer, 1 - Math.exp(-delta * 8.5))
 
-      const orbit = smoothstep(progress, 0, 1.05)
-      const open = smoothstep(progress, 0.94, 1.44) * (1 - smoothstep(progress, 1.69, 2.12))
-      const float = Math.sin(Math.PI * (progress - 1.25) * 2) * open * 0.086
-      const turns = 2 * clamp((progress - 2.08) / 0.69, 0, 1)
+      const p = progress
+      const orbit = smoothstep(p, 0, 0.25)
+      const open = separation(p, 0.014)
+      const curlAngle = smoothstep(p, 0.55, 0.63) * (1 - smoothstep(p, 0.77, 0.87))
+      const turns = 2 * smoothstep(p, 0.608, 0.805)
       const bend = Math.sin(Math.PI * turns) ** 2
-      const sensing = smoothstep(progress, 2.08, 2.24) * (1 - smoothstep(progress, 2.82, 3.03))
-      const sync = smoothstep(progress, 3.04, 3.63)
+      const sync = smoothstep(p, 0.797, 0.906)
+      const isHero = p < 0.242
+      const moving = !reduced && (isHero || sync > 0.002)
+      if (!reduced) elapsed += delta
+      heroTime = isHero ? heroTime + (reduced ? 0 : delta) : 0
+      syncTime = sync > 0.002 ? syncTime + (reduced ? 0 : delta) : 0
 
-      cover.position.set(-0.38 * open, 1.68 * open + float, -0.25 * open)
-      cover.rotation.z = -0.10 * open
-      oled.position.set(0.88 * open, 0.92 * open - float * 0.42, -0.44 * open)
-      oled.rotation.y = 0.15 * open
-      logic.position.set(-0.21 * open, 0.21 * open, 0.13 * open)
-      imu.position.set(0.58 * open, 0.46 * open + float * 0.54, 0.32 * open)
-      imu.rotation.y = -0.20 * open
-      sensorBus.update(open)
-      displayBus.update(open)
-      battery.position.set(0.14 * open, -0.44 * open - float * 0.38, 0.49 * open)
-      base.position.set(0, -0.83 * open, 0.39 * open)
-      straps.position.set(0, -1.01 * open, 0.39 * open)
-      root.position.y = 0.31 * bend
+      const shellLift = separation(p, 0)
+      const displayLift = separation(p, 0.025)
+      const boardLift = separation(p, 0.038)
+      const sensorLift = separation(p, 0.050)
+      const powerLift = separation(p, 0.062)
+      const trayDrop = separation(p, 0.072)
+      const rearDrop = separation(p, 0.079)
+      const frontDrop = separation(p, 0.087)
+      cover.position.set(-0.31 * shellLift, 2.00 * shellLift, -0.21 * shellLift)
+      cover.rotation.set(0.05 * shellLift, -0.09 * shellLift, -0.11 * shellLift)
+      oled.position.set(0.79 * displayLift, 1.32 * displayLift, -0.39 * displayLift)
+      oled.rotation.y = 0.15 * displayLift
+      logic.position.set(-0.29 * boardLift, 0.58 * boardLift, 0.08 * boardLift)
+      imu.position.set(0.69 * sensorLift, 0.55 * sensorLift, 0.38 * sensorLift)
+      imu.rotation.y = -0.19 * sensorLift
+      battery.position.set(0.16 * powerLift, -0.21 * powerLift, 0.40 * powerLift)
+      base.position.set(0, -1.01 * trayDrop, 0.22 * trayDrop)
+      rearStrap.position.set(-0.17 * rearDrop, -1.58 * rearDrop, -0.23 * rearDrop)
+      frontStrap.position.set(0.19 * frontDrop, -1.80 * frontDrop, 0.39 * frontDrop)
+      sensorBus.update(Math.min(boardLift, sensorLift))
+      displayBus.update(Math.min(boardLift, displayLift))
+      const ledPulse = reduced ? 0.78 : 0.72 + 0.28 * Math.sin(elapsed * 5.3 + p * 28)
+      statusLight.visible = boardLift > 0.16
+      statusLight.material.opacity = 0.94 * boardLift * ledPulse
+      led.emissiveIntensity = 0.55 + 1.25 * boardLift * ledPulse
+
+      const drift = reduced ? 0 : (Math.sin(heroTime * 1.7) * (1 - orbit) + Math.sin(syncTime * 1.4) * sync) * 0.065
+      root.position.set(-0.16 * bend, bend * 0.34 + drift, -0.14 * bend)
       root.rotation.set(
-        0.03 - 0.13 * open + bend * 0.79 + pointer.y * 0.075,
-        -0.43 + orbit * 0.48 - sync * 0.21 + pointer.x * 0.105,
-        0.06 + bend * 0.25 - open * 0.04,
+        0.065 - 0.11 * open + bend * 0.77 + pointer.y * 0.063,
+        -0.37 + orbit * 0.27 - sync * 0.19 + pointer.x * 0.10,
+        0.075 + bend * 0.29 - open * 0.052,
       )
 
-      axes.group.visible = sensing > 0.004
-      axes.group.position.set(0.73, 0.89, 0.48)
-      axes.group.scale.setScalar(0.91 + 0.22 * bend)
-      axes.materials.forEach(material => { material.opacity = 0.94 * sensing })
+      axes.group.visible = curlAngle > 0.005
+      axes.group.position.set(1.04, 0.80, 0.38)
+      axes.group.scale.setScalar(0.67 + 0.31 * curlAngle + 0.18 * bend)
+      axes.sweeps.forEach((sweep, index) => { sweep.rotation.z = turns * (1.6 + index * 0.9) + index * 1.6 })
+      axes.materials.forEach(material => { material.opacity = 0.87 * curlAngle })
 
-      pulseTime = sync > 0.42 ? Math.min(syncDuration, pulseTime + delta) : 0
-      const pulse = reduced ? syncDuration : pulseTime
-      const linked = sync > 0.75 && pulse >= 0.82
-      radio.visible = sync > 0.004
-      receiver.scale.setScalar(sync)
-      receiver.position.set(2.03 + 0.36 * (1 - sync), -0.59, -0.1)
-      receiver.rotation.set(0.12, -0.16, -0.06)
-      trailMaterial.opacity = sync * (linked ? 0.55 : 0.28)
-      packets.forEach(({ packet, ring, material }, index) => {
-        const travel = clamp((pulse - index * 0.22) / 0.98, 0, 1)
-        const settle = Math.sin(Math.PI * travel)
+      const linked = sync > 0.66 && (reduced || syncTime > 0.51)
+      radio.visible = sync > 0.002
+      receiver.scale.setScalar(0.78 * sync)
+      receiver.position.set(1.98, -0.48, -0.10)
+      receiver.rotation.set(0.15, -0.14, -0.07)
+      trailMaterial.opacity = sync * (linked ? 0.68 : 0.31)
+      for (const [index, packet] of packets.entries()) {
+        const travel = reduced ? 0.25 + index * 0.24 : euclideanModulo(syncTime * 0.87 - index / 3, 1)
         packet.position.copy(path.getPoint(travel, alongPath))
-        packet.rotation.y = 0.35
-        ring.position.set(0.77, 0.696, -0.84)
-        ring.scale.setScalar(0.43 + travel * 1.12)
-        material.opacity = sync * settle * (1 - 0.54 * travel)
-      })
+        packet.rotation.y = 0.35 - travel * 0.62
+        packet.material.opacity = sync * Math.sin(Math.PI * travel)
+      }
+      for (const [index, ring] of rings.entries()) {
+        const pulse = reduced ? 0.22 + index * 0.19 : euclideanModulo(syncTime * 0.54 - index / rings.length, 1)
+        const reach = frameWidth < 500 ? 1.82 : 2.51
+        ring.scale.setScalar(0.38 + reach * pulse)
+        ring.material.opacity = sync * smoothstep(pulse, 0, 0.12) * (1 - pulse) ** 1.45 * (dark ? 0.82 : 0.62)
+      }
 
-      const reps = 8 + Math.floor(turns + 0.00001)
-      if (reps !== lastReps || linked !== lastSynced) {
-        drawOled(display.ctx, reps, linked)
+      const reps = 8 + (isHero ? Math.min(2, Math.floor(heroTime / 2.4)) : Math.floor(turns + 0.00001))
+      const wave = Math.floor((isHero ? heroTime * 12 : turns * 24))
+      if (reps !== lastReps || linked !== lastSynced || wave !== lastWave) {
+        drawOled(display.ctx, reps, linked, wave * 0.31, bend)
         displayMap.needsUpdate = true
         lastReps = reps
         lastSynced = linked
+        lastWave = wave
       }
 
-      shadow.position.set(0.25 * sync, -1.66 - open, 0.29 * open)
-      shadow.scale.set(3.95 + sync * 1.5, 1, 5.0 + open * 0.28)
-      camera.position.set(4.0 - orbit * 1.38 + sync * 1.24, 6.0 - open * 2.16 + 0.48 * sync, 6.75 - bend * 0.30)
-      camera.lookAt(0.48 * sync, -0.28 + open * 0.28 + bend * 0.24, 0.10)
-      const vertical = Math.max(2.30 + 1.03 * open + 0.12 * sensing, (1.93 + 0.78 * open + 0.76 * sync) / aspect)
-      camera.left = -vertical * aspect
-      camera.right = vertical * aspect
-      camera.top = vertical
-      camera.bottom = -vertical
+      const cool = clamp(open * 0.89 + curlAngle * 0.38 + sync * 0.94, 0, 1)
+      key.position.set(lerp(-4.8, -1.4, orbit) - open * 2.4, 6.2 + open * 2.0, 4.6 - sync * 2.8)
+      key.intensity = (dark ? 2.63 : 2.87) + (1 - orbit) * 0.4 - cool * 0.37
+      rim.position.set(lerp(-1.1, 5.2, orbit) + sync * 1.1, 2.5 + open * 1.3, -4.8 + curlAngle * 1.98)
+      rim.color.copy(neutralRim).lerp(cyanRim, cool)
+      rim.intensity = (dark ? 2.55 : 1.81) + 1.18 * cool + 0.55 * Math.sin(orbit * Math.PI)
+      shadow.position.set(0.19 * sync, -1.76 - Math.max(frontDrop, rearDrop) * 1.70, open * 0.12)
+      shadow.scale.set(4.1 + 1.42 * open + sync, 1, 4.2 + 0.74 * bend + open)
+      shadow.material.opacity = (dark ? 0.82 : 0.24) * (1 - 0.41 * bend)
+      reflection.position.set(shadow.position.x - 0.13, shadow.position.y + 0.012, shadow.position.z - 0.16)
+      reflection.scale.set(4.98 + sync * 1.14 + open * 0.67, 1, 3.93 + open * 0.47)
+      reflection.material.opacity = (dark ? 0.19 : 0.55) + cool * 0.12
+
+      const azimuth = lerp(0.78, 0.45, orbit) + open * 0.33 - curlAngle * 0.46 + sync * 0.23 + pointer.x * 0.036
+      const elevation = lerp(0.38, 0.64, orbit) - open * 0.26 - curlAngle * 0.15 + sync * 0.03 - pointer.y * 0.032
+      direction.set(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation))
+      right.set(Math.cos(azimuth), 0, -Math.sin(azimuth))
+      up.crossVectors(direction, right)
+      focus.set(0.11 + open * 0.10 + sync * 0.44, lerp(-0.14, -0.33, orbit) + open * 0.22 + bend * 0.32, -0.06)
+      camera.fov = lerp(35, 42, orbit) + open * 6 + curlAngle * 3 - sync * 2
+      const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
+      const fill = (frameWidth > 520 ? 0.96 : 0.94) - sync * 0.026
+      const horizontal = tangent * frameWidth / height * fill
+      const vertical = tangent * frameHeight / height * fill
+      root.updateMatrixWorld(true)
+      let distance = 0
+      for (const part of layerBounds) distance = Math.max(distance, fitDistance(part, horizontal, vertical))
+      distance = Math.max(distance, lerp(distance, fitDistance(axesBounds, horizontal, vertical), curlAngle))
+      distance = Math.max(distance, lerp(distance, fitDistance(receiverBounds, horizontal, vertical), sync))
+      const macro = (1 - smoothstep(p, 0.07, 0.23)) * (frameWidth > 570 && frameHeight > 430 ? 0.16 : 0.038)
+      const dolly = 1.006 - macro + orbit * 0.08 - open * 0.083 + sync * 0.085
+      camera.position.copy(focus).addScaledVector(direction, distance * dolly)
+      camera.lookAt(focus)
       camera.updateProjectionMatrix()
       output.render(scene, camera)
+      if (!rendered) {
+        rendered = true
+        onFirstFrame()
+      }
 
-      return Math.abs(progress - targetProgress) > 0
-        || pointer.distanceToSquared(targetPointer) > 0.00001
-        || (sync > 0.42 && pulse < syncDuration)
+      return !reduced && (moving || progress !== targetProgress || pointer.distanceToSquared(targetPointer) > 0.00001)
     }
 
     function requestFrame() {
@@ -431,7 +573,7 @@ export function createMotionTrackScene(container: HTMLElement, initialTheme: The
     function tick(time: number) {
       frame = 0
       if (!active || disposed) return
-      const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.12) : 1 / 60
+      const delta = previousTime ? Math.min((time - previousTime) / 1000, 0.06) : 1 / 60
       previousTime = time
       if (pose(delta)) requestFrame()
       else previousTime = 0
@@ -442,31 +584,38 @@ export function createMotionTrackScene(container: HTMLElement, initialTheme: The
       const nextWidth = Math.max(1, container.clientWidth)
       const nextHeight = Math.max(1, container.clientHeight)
       const nextRatio = Math.min(window.devicePixelRatio || 1, 2)
-      if (nextWidth === width && nextHeight === height && nextRatio === ratio) return
-      width = nextWidth
-      height = nextHeight
-      ratio = nextRatio
-      aspect = width / height
-      output.setPixelRatio(ratio)
-      output.setSize(width, height, false)
+      if (nextWidth !== width || nextHeight !== height || nextRatio !== ratio) {
+        width = nextWidth
+        height = nextHeight
+        ratio = nextRatio
+        output.setDrawingBufferSize(width, height, ratio)
+      }
+      const stage = container.getBoundingClientRect()
+      const area = framing.getBoundingClientRect()
+      frameWidth = Math.max(1, area.width)
+      frameHeight = Math.max(1, area.height)
+      const centerX = area.left - stage.left + frameWidth / 2
+      const centerY = area.top - stage.top + frameHeight / 2
+      // Shift the optical centre while keeping the render surface full bleed.
+      camera.setViewOffset(width, height, width / 2 - centerX, height / 2 - centerY, width, height)
       requestFrame()
     }
 
     function setTheme(theme: Theme) {
-      const dark = theme === 'dark'
-      scene.environmentIntensity = dark ? 0.84 : 0.92
+      dark = theme === 'dark'
+      scene.environmentIntensity = dark ? 0.83 : 0.95
       sky.color.setHex(dark ? 0xb2c5d4 : 0xf5f9ff)
       sky.groundColor.setHex(dark ? 0x43505f : 0x92999e)
       sky.intensity = dark ? 0.92 : 1.21
       key.color.setHex(dark ? 0xf5ede4 : 0xfff2df)
-      key.intensity = dark ? 2.52 : 2.83
-      rim.color.setHex(dark ? 0x84d3ed : 0xc7e5f3)
-      rim.intensity = dark ? 2.64 : 1.88
+      neutralRim.setHex(dark ? 0xe6ecff : 0xf1f7ff)
+      cyanRim.setHex(dark ? 0x68cfff : 0x91d3f2)
       fill.intensity = dark ? 0.46 : 0.68
       shadow.material.color.setHex(dark ? 0x03060a : 0x30495a)
-      shadow.material.opacity = dark ? 0.67 : 0.26
+      reflection.material.color.setHex(dark ? 0x388fc2 : 0xffffff)
       trailMaterial.color.setHex(dark ? 0x79e5f1 : 0x137c99)
-      packets.forEach(({ material }) => material.color.setHex(dark ? 0x79e5f1 : 0x137c99))
+      packets.forEach(packet => packet.material.color.setHex(dark ? 0x9ef6ff : 0x137c99))
+      rings.forEach(ring => ring.material.color.setHex(dark ? 0x6cdeff : 0x1685b0))
       requestFrame()
     }
 
@@ -478,7 +627,7 @@ export function createMotionTrackScene(container: HTMLElement, initialTheme: The
     return {
       canvas,
       setProgress(value: number) {
-        const next = clamp(value, 0, 4)
+        const next = clamp(value, 0, 1)
         if (next === targetProgress) return
         targetProgress = next
         requestFrame()
@@ -486,6 +635,7 @@ export function createMotionTrackScene(container: HTMLElement, initialTheme: The
       setReducedMotion(value: boolean) {
         reduced = value
         if (reduced) {
+          heroTime = 0
           targetPointer.set(0, 0)
           pointer.set(0, 0)
         }
@@ -504,6 +654,7 @@ export function createMotionTrackScene(container: HTMLElement, initialTheme: The
         previousTime = 0
         if (active) {
           progress = targetProgress
+          progressVelocity = 0
           resize()
           requestFrame()
         } else {

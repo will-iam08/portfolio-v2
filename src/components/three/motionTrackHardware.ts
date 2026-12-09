@@ -153,15 +153,17 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   const matte = (color: number, roughness = 0.76, metalness = 0.02) =>
     own(new THREE.MeshStandardMaterial({ color, roughness, metalness }))
 
-  const polymer = matte(0x626a69, 0.82)
+  const polymer = matte(0x737d80, 0.61, 0.08)
   polymer.bumpMap = grain(own)
-  polymer.bumpScale = 0.009
-  const bevel = matte(0x586467, 0.68)
+  polymer.bumpScale = 0.007
+  const bevel = matte(0x637278, 0.36, 0.28)
   bevel.bumpMap = polymer.bumpMap
   bevel.bumpScale = polymer.bumpScale
-  const tray = matte(0x353e43, 0.82)
+  const tray = matte(0x3a464e, 0.64, 0.1)
   const seam = matte(0x192126, 0.88)
-  const glass = matte(0x0c171e, 0.26, 0.22)
+  const glass = own(new THREE.MeshPhysicalMaterial({
+    color: 0x0c171e, roughness: 0.24, metalness: 0.22, clearcoat: 0.85, clearcoatRoughness: 0.13,
+  }))
   const steel = matte(0xaab6bb, 0.28, 0.86)
   steel.roughnessMap = grain(own, true)
   steel.bumpMap = steel.roughnessMap
@@ -185,7 +187,8 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
 
   const base = new THREE.Group()
   const cover = new THREE.Group()
-  const straps = new THREE.Group()
+  const rearStrap = new THREE.Group()
+  const frontStrap = new THREE.Group()
   const battery = new THREE.Group()
   const logic = new THREE.Group()
   const imu = new THREE.Group()
@@ -388,6 +391,21 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
     [0.035, 0.375, 0.37], [0.035, 0.375, 0.48], [0.121, 0.375, 0.89],
     [-0.60, 0.375, 0.95], [-0.60, 0.375, 0.85], [-0.60, 0.375, 0.66],
   ])
+  block(logic, led, [0.078, 0.036, 0.055], [0.112, 0.39, 0.56])
+  const ledGlow = paintTexture(own, 64, 64, ctx => {
+    const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+    glow.addColorStop(0, '#d7fff5')
+    glow.addColorStop(0.27, '#70ffe39e')
+    glow.addColorStop(1, '#70ffe300')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, 64, 64)
+  })
+  const statusLight = new THREE.Sprite(own(new THREE.SpriteMaterial({
+    map: ledGlow, transparent: true, depthWrite: false, toneMapped: false,
+  })))
+  statusLight.position.set(0.112, 0.428, 0.56)
+  statusLight.scale.setScalar(0.24)
+  logic.add(statusLight)
   for (const x of [-0.57, 0.076]) {
     block(logic, solder, [0.151, 0.041, 0.155], [x, 0.373, 1.19])
     mesh(logic, new THREE.CylinderGeometry(0.046, 0.046, 0.05, 16), chip, [x, 0.416, 1.19])
@@ -483,10 +501,12 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
     [0.167, 0.17, -0.746], [0.23, 0.183, -0.91], [0.43, 0.15, -0.97], [0.575, 0.158, -1.15],
   ], 0.022)
 
-  for (const [z, radius, height, width] of [[-1.08, 0.98, 0.65, 0.57], [0.81, 1.09, 0.76, 0.66]]) {
-    mesh(straps, strapGeometry(radius, height, width), fabric, [0, 0, z])
+  for (const [strap, z, radius, height, width] of [
+    [rearStrap, -1.08, 0.98, 0.65, 0.57], [frontStrap, 0.81, 1.09, 0.76, 0.66],
+  ] as const) {
+    mesh(strap, strapGeometry(radius, height, width), fabric, [0, 0, z])
     for (const side of [-1, 1]) {
-      molding(straps, tray, rounded(side * 0.68, z, 0.32, width + 0.11, 0.067), -0.231, 0.205, 0.022)
+      molding(strap, tray, rounded(side * 0.68, z, 0.32, width + 0.11, 0.067), -0.231, 0.205, 0.022)
     }
   }
   const buckleFrame = rounded(0, 0, 0.43, 0.78, 0.084)
@@ -494,7 +514,7 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   const buckle = new THREE.Group()
   buckle.position.set(1.049, -0.64, 0.81)
   buckle.rotation.z = -1.33
-  straps.add(buckle)
+  frontStrap.add(buckle)
   molding(buckle, [tray, steel], buckleFrame, 0, 0.052, 0.027)
   mesh(buckle, new THREE.CylinderGeometry(0.036, 0.036, 0.684, 16).rotateX(Math.PI / 2), steel, [0, 0.019, 0])
   molding(buckle, fabric, rounded(-0.175, 0, 0.17, 0.58, 0.055), 0.019, 0.038, 0.016)
@@ -504,7 +524,7 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
     return headers[column * 15 + esp32PinLabels[column].indexOf(name)]
   }
   return {
-    base, cover, straps, battery, logic, imu, oled,
+    base, cover, rearStrap, frontStrap, battery, logic, imu, oled, led, statusLight,
     sensorPins: [locatePin('32'), locatePin('33')],
     displayPins: [locatePin('21'), locatePin('22')],
   }

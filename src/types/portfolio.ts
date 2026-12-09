@@ -24,6 +24,14 @@ export type ProjectLink = {
   href: string
 }
 
+export type ProjectMedia = {
+  videoMp4: string
+  videoWebm?: string
+  poster: string
+  duration: string
+  caption: LocalizedText
+}
+
 export type Project = {
   id: string
   index: string
@@ -38,6 +46,7 @@ export type Project = {
   stack: DisplayText[]
   metrics: StatItem[]
   links: ProjectLink[]
+  media?: ProjectMedia
   featured?: boolean
 }
 

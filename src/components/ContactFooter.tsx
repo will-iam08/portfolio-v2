@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react'
-import { motion, type Variants } from 'motion/react'
+import type { PointerEvent, ReactNode } from 'react'
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  type Variants,
+} from 'motion/react'
 import { ArrowUpRight, Check, Copy } from 'lucide-react'
 import { profile } from '@/data/portfolio'
 import type { Locale } from '@/types/portfolio'
@@ -14,15 +22,17 @@ type ContactFooterProps = {
 const EASE = [0.22, 1, 0.36, 1] as const
 const SPRING = { type: 'spring', stiffness: 520, damping: 40 } as const
 const PRESS = { type: 'spring', stiffness: 640, damping: 32 } as const
+// Reveals shift position and scale only (never opacity), so content can't get stuck invisible.
+const VIEWPORT = { once: true, amount: 0.2 } as const
 
-// Reveals shift position only (never opacity), so content can't get stuck invisible.
-const reveal = {
-  initial: { y: 14 },
-  whileInView: { y: 0 },
-  viewport: { once: true, amount: 0.12 },
-  transition: { duration: 0.7, ease: EASE },
-} as const
-
+const stagger: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.09, delayChildren: 0.12 } },
+}
+const rise: Variants = {
+  hidden: { y: 24 },
+  show: { y: 0, transition: { duration: 0.85, ease: EASE } },
+}
 const arrow: Variants = {
   hover: { x: 2, y: -2 },
 }
@@ -55,13 +65,30 @@ function WaterlooClock({ locale }: { locale: Locale }) {
   }, [])
 
   const parts = clocks[locale].formatToParts(now)
-  const time = parts.filter(part => part.type !== 'timeZoneName').map(part => part.value).join('').trim()
-  const zone = parts.find(part => part.type === 'timeZoneName')?.value
+  const rawZone = parts.find(part => part.type === 'timeZoneName')?.value
+  const zone = locale === 'zh' ? '滑铁卢' : rawZone
+  const digits = parts.filter(part => part.type !== 'timeZoneName')
+  const secondAt = digits.findIndex(part => part.type === 'second')
+  const time = digits.map(part => part.value).join('').trim()
+  // Hours and minutes sit still; only the seconds drop in, so the clock ticks without shimmering.
+  const head = digits.slice(0, secondAt).map(part => part.value).join('')
+  const seconds = digits[secondAt]?.value
 
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <p className="surface-inset inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full px-3.5 py-1.5">
       <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-      <time className="tabular-nums text-ink" dateTime={time}>{time}</time>
+      <time className="tabular-nums text-ink" dateTime={time}>
+        {head}
+        <motion.span
+          key={seconds}
+          initial={{ y: 4 }}
+          animate={{ y: 0 }}
+          transition={{ duration: 0.3, ease: EASE }}
+          className="inline-block"
+        >
+          {seconds}
+        </motion.span>
+      </time>
       <span>{zone}</span>
       <span aria-hidden="true">·</span>
       <span>{locale === 'zh' ? '当地时间' : 'local time'}</span>
@@ -69,9 +96,51 @@ function WaterlooClock({ locale }: { locale: Locale }) {
   )
 }
 
+/**
+ * The address leans toward the cursor, as if magnetised, and settles back when it leaves. The
+ * pull begins before the pointer reaches the text (the padded capture area), so it feels
+ * attracted rather than hit. Mouse and pen only; skipped under reduced motion.
+ */
+function MagneticLink({ href, children }: { href: string; children: ReactNode }) {
+  const reduced = useReducedMotion()
+  const x = useMotionValue(0)
+  const y = useMotionValue(0)
+  const springX = useSpring(x, { stiffness: 200, damping: 17, mass: 0.45 })
+  const springY = useSpring(y, { stiffness: 200, damping: 17, mass: 0.45 })
+
+  function pull(event: PointerEvent<HTMLSpanElement>) {
+    if (reduced || event.pointerType === 'touch') return
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const dx = event.clientX - (bounds.left + bounds.width / 2)
+    const dy = event.clientY - (bounds.top + bounds.height / 2)
+    x.set(Math.max(-16, Math.min(16, dx * 0.1)))
+    y.set(Math.max(-8, Math.min(8, dy * 0.22)))
+  }
+
+  function release() {
+    x.set(0)
+    y.set(0)
+  }
+
+  return (
+    <span
+      onPointerMove={pull}
+      onPointerLeave={release}
+      className="-mx-6 -my-4 inline-block max-w-[calc(100%+3rem)] px-6 py-4"
+    >
+      <motion.a
+        href={href}
+        style={{ x: springX, y: springY }}
+        className="link-sweep inline-block min-w-0 break-all text-[clamp(1.75rem,0.9rem+4.4vw,3.75rem)] leading-[1.05] font-semibold tracking-title text-ink transition-colors duration-300 hover:text-accent-fg"
+      >
+        {children}
+      </motion.a>
+    </span>
+  )
+}
+
 export function ContactFooter({ locale, shortcut, copied, onCopyEmail }: ContactFooterProps) {
   const zh = locale === 'zh'
-  const link = 'group inline-flex min-h-8 items-center gap-1.5 text-sm text-muted transition-colors duration-200 hover:text-ink'
   const outbound = [
     { label: 'GitHub', href: profile.githubUrl },
     { label: 'LinkedIn', href: profile.linkedinUrl },
@@ -80,92 +149,106 @@ export function ContactFooter({ locale, shortcut, copied, onCopyEmail }: Contact
 
   return (
     <footer id="contact" tabIndex={-1} aria-labelledby="contact-title">
-      <div className="mx-auto max-w-6xl px-5 pb-10 sm:px-8">
-        <motion.header data-reveal {...reveal} className="folio">
-          {/* The address below is this section's title; the heading is its folio label. */}
-          <h2 id="contact-title" className="kicker" data-index="04">
-            {zh ? '联系方式' : 'Contact'}
-          </h2>
-        </motion.header>
-
-        <motion.div data-reveal {...reveal}>
-          <p className="max-w-2xl text-pretty text-lead text-muted">
-            {zh
-              ? '欢迎聊聊软件、固件与系统相关的实习机会。'
-              : noBreak('Open to conversations about software, firmware, and systems co-op roles.')}
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-4">
-            <a
-              href={`mailto:${profile.email}`}
-              className="link-sweep min-w-0 break-all text-[clamp(1.75rem,0.9rem+4.4vw,3.75rem)] leading-[1.05] font-semibold tracking-title text-ink transition-colors duration-200 hover:text-accent-fg"
+      <div className="mx-auto max-w-6xl px-5 pt-4 pb-10 sm:px-8">
+        <motion.div
+          data-reveal
+          initial={{ y: 44, scale: 0.97 }}
+          whileInView={{ y: 0, scale: 1 }}
+          viewport={VIEWPORT}
+          transition={{ type: 'spring', stiffness: 130, damping: 24, mass: 1 }}
+          className="panel-night relative overflow-hidden rounded-[2rem] px-6 py-14 sm:px-12 sm:py-20 lg:px-16 lg:py-24"
+        >
+          <motion.div variants={stagger} initial="hidden" whileInView="show" viewport={VIEWPORT} className="relative">
+            <motion.h2
+              id="contact-title"
+              variants={rise}
+              className="text-balance text-title font-semibold tracking-title text-ink"
             >
-              {profile.email}
-            </a>
-            <motion.button
-              type="button"
-              onClick={onCopyEmail}
-              whileTap={{ scale: 0.96 }}
-              transition={PRESS}
-              className="inline-flex min-h-9 min-w-[8.5rem] shrink-0 items-center justify-center rounded-md border border-hairline px-2.5 py-1.5 font-mono text-meta text-muted transition-colors duration-200 hover:border-ink/30 hover:text-ink"
-            >
-              {copied ? (
-                <motion.span
-                  key="copied"
-                  initial={{ y: 8 }}
-                  animate={{ y: 0 }}
-                  transition={SPRING}
-                  className="inline-flex items-center gap-1.5"
-                >
-                  <motion.span
-                    initial={{ scale: 0.4 }}
-                    animate={{ scale: 1 }}
-                    transition={SPRING}
-                    className="inline-flex text-accent-fg"
-                    aria-hidden="true"
-                  >
-                    <Check size={13} strokeWidth={2} />
-                  </motion.span>
-                  {zh ? '已复制' : 'Copied'}
-                </motion.span>
-              ) : (
-                <span key="idle" className="inline-flex items-center gap-1.5">
-                  <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
-                  {zh ? '复制邮箱' : 'Copy email'}
-                </span>
-              )}
-            </motion.button>
-          </div>
+              {zh ? '联系方式' : 'Contact'}
+            </motion.h2>
 
-          <nav
-            aria-label={zh ? '联系方式与简历链接' : 'Contact and résumé links'}
-            className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-hairline pt-6"
-          >
-            {outbound.map(item => (
-              <motion.a
-                key={item.label}
-                href={item.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                whileHover="hover"
-                className={link}
+            <motion.p variants={rise} className="mt-4 max-w-2xl text-pretty text-lead text-muted">
+              {zh
+                ? '欢迎聊聊软件、固件与系统相关的实习机会。'
+                : noBreak('Open to conversations about software, firmware, and systems co-op roles.')}
+            </motion.p>
+
+            <motion.div variants={rise} className="mt-10 lg:mt-12">
+              <MagneticLink href={`mailto:${profile.email}`}>{profile.email}</MagneticLink>
+            </motion.div>
+
+            <motion.div variants={rise} className="mt-10 flex flex-wrap items-center gap-3">
+              <motion.button
+                type="button"
+                onClick={onCopyEmail}
+                whileTap={{ scale: 0.97 }}
+                transition={PRESS}
+                className="btn btn-primary min-w-[9.5rem] font-mono text-[13px]"
               >
-                <span className="relative">
-                  {item.label}
-                  <span
-                    aria-hidden="true"
-                    className="ease-out-expo absolute inset-x-0 -bottom-0.5 h-px origin-left scale-x-0 bg-current transition-transform duration-500 group-hover:scale-x-100 group-focus-visible:scale-x-100"
-                  />
-                </span>
-                <motion.span variants={arrow} transition={SPRING} className="inline-flex" aria-hidden="true">
-                  <ArrowUpRight size={14} strokeWidth={1.75} />
-                </motion.span>
-              </motion.a>
-            ))}
-          </nav>
+                <AnimatePresence mode="wait" initial={false}>
+                  {copied ? (
+                    <motion.span
+                      key="copied"
+                      initial={{ y: 10, scale: 0.9 }}
+                      animate={{ y: 0, scale: 1 }}
+                      exit={{ y: -10, scale: 0.9, transition: { duration: 0.12 } }}
+                      transition={SPRING}
+                      className="inline-flex items-center gap-2"
+                    >
+                      <motion.span
+                        initial={{ scale: 0.3, rotate: -30 }}
+                        animate={{ scale: 1, rotate: 0 }}
+                        transition={{ ...SPRING, delay: 0.05 }}
+                        className="inline-flex"
+                        aria-hidden="true"
+                      >
+                        <Check size={14} strokeWidth={2.25} />
+                      </motion.span>
+                      {zh ? '已复制' : 'Copied'}
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="idle"
+                      initial={{ y: 10, scale: 0.9 }}
+                      animate={{ y: 0, scale: 1 }}
+                      exit={{ y: -10, scale: 0.9, transition: { duration: 0.12 } }}
+                      transition={SPRING}
+                      className="inline-flex items-center gap-2"
+                    >
+                      <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
+                      {zh ? '复制邮箱' : 'Copy email'}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
+
+              <nav
+                aria-label={zh ? '联系方式与简历链接' : 'Contact and résumé links'}
+                className="flex flex-wrap items-center gap-3"
+              >
+                {outbound.map(item => (
+                  <motion.a
+                    key={item.label}
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    whileHover="hover"
+                    whileTap={{ scale: 0.97 }}
+                    transition={PRESS}
+                    className="btn btn-glass"
+                  >
+                    {item.label}
+                    <motion.span variants={arrow} transition={SPRING} className="inline-flex text-muted" aria-hidden="true">
+                      <ArrowUpRight size={14} strokeWidth={1.75} />
+                    </motion.span>
+                  </motion.a>
+                ))}
+              </nav>
+            </motion.div>
+          </motion.div>
         </motion.div>
 
-        <div className="mt-14 grid grid-cols-1 gap-3 border-t border-hairline pt-6 font-mono text-meta text-muted sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-6">
+        <div className="mt-8 grid grid-cols-1 gap-3 font-mono text-meta text-muted sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-6">
           <p>
             © {new Date().getFullYear()} William Li · {zh ? '安大略省滑铁卢' : 'Waterloo, ON'}
           </p>

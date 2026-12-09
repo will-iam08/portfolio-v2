@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { Check } from 'lucide-react'
+import { Check, TriangleAlert } from 'lucide-react'
 import { profile, projects } from '@/data/portfolio'
 import { usePreferences } from '@/hooks/usePreferences'
 import { useSmoothScroll } from '@/hooks/useSmoothScroll'
 import { Navbar } from '@/components/Navbar'
 import { Hero } from '@/components/Hero'
-import { MotionTrackShowcase } from '@/components/three/MotionTrackShowcase'
 import { ProjectsSection } from '@/components/ProjectsSection'
 import { ProjectDrawer } from '@/components/ProjectDrawer'
 import { AboutSection } from '@/components/AboutSection'
@@ -21,6 +20,12 @@ type Overlay = { kind: 'palette' } | { kind: 'drawer'; project: Project }
 const EASE = [0.22, 1, 0.36, 1] as const
 const motionTrack = projects.find(project => project.id === 'motion-track')
 const shortcut = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? '⌘K' : 'Ctrl+K'
+
+// The full-screen 3D chapter is the heaviest thing below the fold. It loads as its own chunk,
+// is fetched shortly after first paint, and is usually ready long before anyone scrolls to it.
+const loadShowcase = () =>
+  import('@/components/three/MotionTrackShowcase').then(module => ({ default: module.MotionTrackShowcase }))
+const MotionTrackShowcase = lazy(loadShowcase)
 
 async function copyEmail() {
   try {
@@ -46,16 +51,65 @@ async function copyEmail() {
   }
 }
 
+/**
+ * Holds the showcase's place at the same full-screen size while its chunk loads, so the page
+ * below never lurches. It keeps the section id, so nav links and #showcase links land correctly
+ * even before the real chapter exists.
+ */
+function ShowcaseSkeleton({ zh }: { zh: boolean }) {
+  return (
+    <section
+      id="showcase"
+      tabIndex={-1}
+      aria-busy="true"
+      aria-label={zh ? 'MotionTrack 三维展示' : 'MotionTrack 3D showcase'}
+      className="stage-skeleton relative isolate flex min-h-[100dvh] w-full items-center justify-center overflow-hidden"
+    >
+      <div aria-hidden="true" className="stage-skeleton__sheen absolute inset-0" />
+      <div role="status" className="glass relative inline-flex items-center gap-3 rounded-full px-5 py-2.5 text-[13px] font-medium text-muted">
+        <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-accent" />
+        {zh ? '正在加载三维展示…' : 'Loading 3D showcase…'}
+      </div>
+    </section>
+  )
+}
+
+/** Renders nothing; runs `onReady` when the boundary it sits in finishes loading. */
+function ReadyProbe({ onReady }: { onReady: () => void }) {
+  useLayoutEffect(onReady, [onReady])
+  return null
+}
+
 export default function App() {
   const { theme, toggleTheme, locale, toggleLocale } = usePreferences()
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const scrollTo = useSmoothScroll(overlay !== null)
   const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
+  const visitorScrolled = useRef(false)
 
-  useLayoutEffect(() => {
+  const alignToHash = useCallback(() => {
     const id = window.location.hash.slice(1)
     if (id) document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [])
+
+  useLayoutEffect(alignToHash, [alignToHash])
+
+  // A deep link (#projects) is aligned while the showcase is still a placeholder. When the real
+  // chapter mounts it can be taller, so align once more, unless the visitor has already moved.
+  const realignAfterShowcase = useCallback(() => {
+    if (!visitorScrolled.current) alignToHash()
+  }, [alignToHash])
+
+  useEffect(() => {
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+    const mark = () => { visitorScrolled.current = true }
+    events.forEach(name => window.addEventListener(name, mark, { once: true, passive: true }))
+    const preload = window.setTimeout(() => { void loadShowcase() }, 400)
+    return () => {
+      events.forEach(name => window.removeEventListener(name, mark))
+      window.clearTimeout(preload)
+    }
   }, [])
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), [])
@@ -111,7 +165,7 @@ export default function App() {
       <div className="min-h-screen bg-paper text-ink">
         <a
           href="#main-content"
-          className="skip-link fixed left-4 top-2 z-50 rounded-md bg-ink px-4 py-2 text-paper"
+          className="skip-link glass fixed top-3 left-4 z-50 rounded-full px-5 py-2.5 text-sm font-medium text-ink"
           onClick={event => {
             event.preventDefault()
             navigate('main-content')
@@ -131,8 +185,16 @@ export default function App() {
 
         <main id="main-content" tabIndex={-1}>
           <Hero theme={theme} locale={locale} copied={copied} onCopyEmail={handleCopyEmail} />
-          <MotionTrackShowcase theme={theme} locale={locale} scrollTo={scrollTo} onOpenCaseStudy={openCaseStudy} />
-          <ProjectsSection locale={locale} projects={projects} onSelectProject={selectProject} />
+          <Suspense fallback={<ShowcaseSkeleton zh={zh} />}>
+            <MotionTrackShowcase theme={theme} locale={locale} scrollTo={scrollTo} onOpenCaseStudy={openCaseStudy} />
+            <ReadyProbe onReady={realignAfterShowcase} />
+          </Suspense>
+          <ProjectsSection
+            locale={locale}
+            projects={projects}
+            onSelectProject={selectProject}
+            paused={overlay !== null}
+          />
           <AboutSection locale={locale} />
         </main>
 
@@ -166,29 +228,32 @@ export default function App() {
         )}
 
         {/* Persistent live region: announced once, and the message text exists in exactly one place.
-            The toast slides and settles (transform only), so it is never caught half-faded. */}
-        <div role="status" className="pointer-events-none fixed bottom-6 right-6 z-50 max-w-[calc(100%-3rem)]">
+            The confirmation rises from below as a near-black glass pill, like the Dynamic Island. */}
+        <div
+          role="status"
+          className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 pb-[env(safe-area-inset-bottom)]"
+        >
           <AnimatePresence>
             {copyStatus && (
               <motion.div
                 key={copyStatus}
-                initial={{ y: 18, scale: 0.96 }}
+                initial={{ y: 30, scale: 0.72 }}
                 animate={{ y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8, transition: { duration: 0.18, ease: EASE } }}
-                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                className="inline-flex items-center gap-2 rounded-md border border-hairline bg-elevated px-4 py-2.5 font-mono text-meta text-ink shadow-lg"
+                exit={{ opacity: 0, y: 14, scale: 0.86, transition: { duration: 0.2, ease: EASE } }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                className="island inline-flex max-w-full items-center gap-2.5 rounded-full py-2 pr-5 pl-2 text-[13px] font-medium"
               >
-                {copied && (
-                  <motion.span
-                    initial={{ scale: 0.4 }}
-                    animate={{ scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 520, damping: 26, delay: 0.06 }}
-                    className="inline-flex shrink-0 text-accent-fg"
-                    aria-hidden="true"
-                  >
-                    <Check size={14} />
-                  </motion.span>
-                )}
+                <motion.span
+                  initial={{ scale: 0.3, rotate: -40 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 22, delay: 0.08 }}
+                  className={`grid size-6 shrink-0 place-items-center rounded-full ${
+                    copied ? 'bg-cyan-400/20 text-cyan-300' : 'bg-amber-400/20 text-amber-300'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {copied ? <Check size={14} strokeWidth={2.5} /> : <TriangleAlert size={14} strokeWidth={2.25} />}
+                </motion.span>
                 {copied && (zh ? '邮箱地址已复制' : 'Email address copied')}
                 {copyStatus === 'failed' && (zh ? '复制失败。可在联系方式中选择邮箱地址。' : 'Copy failed. You can select the address in Contact.')}
               </motion.div>

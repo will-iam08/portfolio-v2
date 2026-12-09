@@ -10,7 +10,7 @@
     />
     <meta name="author" content="William Li" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fafafa" />
+    <meta name="theme-color" content="#f7f8fa" />
     <meta property="og:title" content="William Li — Computer Engineering" />
     <meta
       property="og:description"
@@ -39,7 +39,7 @@
                 : 'light'
           var root = document.documentElement
           root.classList.toggle('dark', theme === 'dark')
-          document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#090b0e' : '#fafafa'
+          document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#06080c' : '#f7f8fa'
           if (localStorage.getItem('portfolio-v2-locale') === 'zh') {
             root.lang = 'zh-CN'
             document.title = 'William Li · 计算机工程'
@@ -47,10 +47,10 @@
         } catch (e) {}
       })()
     </script>
-    <!-- Paper-coloured canvas until the stylesheet lands (keep in sync with --paper in index.css) -->
+    <!-- Porcelain / obsidian canvas until the stylesheet lands (keep in sync with --paper in index.css) -->
     <style>
-      html { background: #fafafa; color-scheme: light; }
-      html.dark { background: #090b0e; color-scheme: dark; }
+      html { background: #f7f8fa; color-scheme: light; }
+      html.dark { background: #06080c; color-scheme: dark; }
     </style>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />

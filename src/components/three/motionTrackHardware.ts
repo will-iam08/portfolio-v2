@@ -187,8 +187,7 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
 
   const base = new THREE.Group()
   const cover = new THREE.Group()
-  const rearStrap = new THREE.Group()
-  const frontStrap = new THREE.Group()
+  const strap = new THREE.Group()
   const battery = new THREE.Group()
   const logic = new THREE.Group()
   const imu = new THREE.Group()
@@ -501,30 +500,40 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
     [0.167, 0.17, -0.746], [0.23, 0.183, -0.91], [0.43, 0.15, -0.97], [0.575, 0.158, -1.15],
   ], 0.022)
 
-  for (const [strap, z, radius, height, width] of [
-    [rearStrap, -1.08, 0.98, 0.65, 0.57], [frontStrap, 0.81, 1.09, 0.76, 0.66],
-  ] as const) {
-    mesh(strap, strapGeometry(radius, height, width), fabric, [0, 0, z])
-    for (const side of [-1, 1]) {
-      molding(strap, tray, rounded(side * 0.68, z, 0.32, width + 0.11, 0.067), -0.231, 0.205, 0.022)
+  // Single centered strap passing cleanly through integrated 3D-printed side slots on the base enclosure.
+  const strapZ = 0.04
+  const strapWidth = 0.86
+  const strapRadius = 1.12
+  const strapHeight = 0.74
+  mesh(strap, strapGeometry(strapRadius, strapHeight, strapWidth), fabric, [0, 0.03, strapZ])
+
+  // Integrated 3D-printed pass-through strap lugs molded onto the left & right flanks of the base housing.
+  for (const side of [-1, 1]) {
+    const lugX = side * 0.78
+    const postHalfZ = strapWidth / 2 + 0.075
+    for (const end of [-1, 1]) {
+      molding(base, [tray, bevel], rounded(lugX, strapZ + end * postHalfZ, 0.28, 0.11, 0.032), -0.345, 0.30, 0.016)
     }
+    // Lower retention bar closing the 3D-printed pass-through channel underneath the strap.
+    molding(base, [tray, bevel], rounded(lugX, strapZ, 0.24, strapWidth + 0.26, 0.048), -0.395, 0.058, 0.016)
   }
-  const buckleFrame = rounded(0, 0, 0.43, 0.78, 0.084)
-  buckleFrame.holes.push(rounded(0, 0, 0.29, 0.596, 0.054))
+
+  const buckleFrame = rounded(0, 0, 0.44, strapWidth + 0.14, 0.084)
+  buckleFrame.holes.push(rounded(0, 0, 0.30, strapWidth - 0.04, 0.054))
   const buckle = new THREE.Group()
-  buckle.position.set(1.049, -0.64, 0.81)
+  buckle.position.set(1.07, -0.61, strapZ)
   buckle.rotation.z = -1.33
-  frontStrap.add(buckle)
+  strap.add(buckle)
   molding(buckle, [tray, steel], buckleFrame, 0, 0.052, 0.027)
-  mesh(buckle, new THREE.CylinderGeometry(0.036, 0.036, 0.684, 16).rotateX(Math.PI / 2), steel, [0, 0.019, 0])
-  molding(buckle, fabric, rounded(-0.175, 0, 0.17, 0.58, 0.055), 0.019, 0.038, 0.016)
+  mesh(buckle, new THREE.CylinderGeometry(0.036, 0.036, strapWidth + 0.04, 16).rotateX(Math.PI / 2), steel, [0, 0.019, 0])
+  molding(buckle, fabric, rounded(-0.175, 0, 0.17, strapWidth - 0.06, 0.055), 0.019, 0.038, 0.016)
 
   const locatePin = (name: string) => {
     const column = esp32PinLabels.findIndex(labels => labels.includes(name))
     return headers[column * 15 + esp32PinLabels[column].indexOf(name)]
   }
   return {
-    base, cover, rearStrap, frontStrap, battery, logic, imu, oled, led, statusLight,
+    base, cover, strap, battery, logic, imu, oled, led, statusLight,
     sensorPins: [locatePin('32'), locatePin('33')],
     displayPins: [locatePin('21'), locatePin('22')],
   }

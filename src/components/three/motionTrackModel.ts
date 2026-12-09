@@ -342,8 +342,8 @@ export function createMotionTrackScene(
     displayMap.colorSpace = THREE.SRGBColorSpace
     displayMap.anisotropy = Math.min(output.capabilities.getMaxAnisotropy(), 8)
     const hardware = buildHardware(own, displayMap)
-    const { base, cover, rearStrap, frontStrap, battery, logic, imu, oled, led, statusLight } = hardware
-    const layers = [base, rearStrap, frontStrap, battery, logic, imu, oled, cover]
+    const { base, cover, strap, battery, logic, imu, oled, led, statusLight } = hardware
+    const layers = [base, strap, battery, logic, imu, oled, cover]
     const layerBounds = layers.map(fitPoints)
     const axes = makeAxes(own)
     const axesBounds = fitPoints(axes.group)
@@ -460,8 +460,7 @@ export function createMotionTrackScene(
       const sensorLift = separation(p, 0.050)
       const powerLift = separation(p, 0.062)
       const trayDrop = separation(p, 0.072)
-      const rearDrop = separation(p, 0.079)
-      const frontDrop = separation(p, 0.087)
+      const strapDrop = separation(p, 0.083)
       cover.position.set(-0.31 * shellLift, 2.00 * shellLift, -0.21 * shellLift)
       cover.rotation.set(0.05 * shellLift, -0.09 * shellLift, -0.11 * shellLift)
       oled.position.set(0.79 * displayLift, 1.32 * displayLift, -0.39 * displayLift)
@@ -471,8 +470,7 @@ export function createMotionTrackScene(
       imu.rotation.y = -0.19 * sensorLift
       battery.position.set(0.16 * powerLift, -0.21 * powerLift, 0.40 * powerLift)
       base.position.set(0, -1.01 * trayDrop, 0.22 * trayDrop)
-      rearStrap.position.set(-0.17 * rearDrop, -1.58 * rearDrop, -0.23 * rearDrop)
-      frontStrap.position.set(0.19 * frontDrop, -1.80 * frontDrop, 0.39 * frontDrop)
+      strap.position.set(0.04 * strapDrop, -1.72 * strapDrop, 0.12 * strapDrop)
       sensorBus.update(Math.min(boardLift, sensorLift))
       displayBus.update(Math.min(boardLift, displayLift))
       const ledPulse = reduced ? 0.78 : 0.72 + 0.28 * Math.sin(elapsed * 5.3 + p * 28)
@@ -529,7 +527,7 @@ export function createMotionTrackScene(
       rim.position.set(lerp(-1.1, 5.2, orbit) + sync * 1.1, 2.5 + open * 1.3, -4.8 + curlAngle * 1.98)
       rim.color.copy(neutralRim).lerp(cyanRim, cool)
       rim.intensity = (dark ? 2.55 : 1.81) + 1.18 * cool + 0.55 * Math.sin(orbit * Math.PI)
-      shadow.position.set(0.19 * sync, -1.76 - Math.max(frontDrop, rearDrop) * 1.70, open * 0.12)
+      shadow.position.set(0.19 * sync, -1.76 - strapDrop * 1.70, open * 0.12)
       shadow.scale.set(4.1 + 1.42 * open + sync, 1, 4.2 + 0.74 * bend + open)
       shadow.material.opacity = (dark ? 0.82 : 0.24) * (1 - 0.41 * bend)
       reflection.position.set(shadow.position.x - 0.13, shadow.position.y + 0.012, shadow.position.z - 0.16)

@@ -470,7 +470,7 @@ export function createMotionTrackScene(
       imu.rotation.y = -0.19 * sensorLift
       battery.position.set(0.16 * powerLift, -0.21 * powerLift, 0.40 * powerLift)
       base.position.set(0, -1.01 * trayDrop, 0.22 * trayDrop)
-      strap.position.set(0.04 * strapDrop, -1.72 * strapDrop, 0.12 * strapDrop)
+      strap.position.set(0.04 * strapDrop, -1.94 * strapDrop, 0.12 * strapDrop)
       sensorBus.update(Math.min(boardLift, sensorLift))
       displayBus.update(Math.min(boardLift, displayLift))
       const ledPulse = reduced ? 0.78 : 0.72 + 0.28 * Math.sin(elapsed * 5.3 + p * 28)

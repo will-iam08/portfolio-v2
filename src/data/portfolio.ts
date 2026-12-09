@@ -33,6 +33,7 @@ export const profile: Profile = {
   githubUrl: 'https://github.com/will-iam08',
   linkedinUrl: 'https://www.linkedin.com/in/williamli316',
   email: 'w624li@uwaterloo.ca',
+  workEmail: 'will1work8@gmail.com',
   resumePdf: `${import.meta.env.BASE_URL}resume/William_Li_Resume.pdf`,
   skills: [
     {

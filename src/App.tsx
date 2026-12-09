@@ -27,14 +27,14 @@ const loadShowcase = () =>
   import('@/components/three/MotionTrackShowcase').then(module => ({ default: module.MotionTrackShowcase }))
 const MotionTrackShowcase = lazy(loadShowcase)
 
-async function copyEmail() {
+async function copyEmail(address: string) {
   try {
-    await navigator.clipboard.writeText(profile.email)
+    await navigator.clipboard.writeText(address)
     return true
   } catch {
     const previous = document.activeElement
     const field = document.createElement('textarea')
-    field.value = profile.email
+    field.value = address
     field.readOnly = true
     field.style.cssText = 'position:fixed;opacity:0'
     const container = document.querySelector('dialog[open]') ?? document.body
@@ -84,7 +84,7 @@ export default function App() {
   const { theme, toggleTheme, locale, toggleLocale } = usePreferences()
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const scrollTo = useSmoothScroll(overlay !== null)
-  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null)
+  const [copyStatus, setCopyStatus] = useState<{ kind: 'copied' | 'failed'; address: string } | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
   const visitorScrolled = useRef(false)
 
@@ -136,11 +136,11 @@ export default function App() {
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')))
   }, [toggleTheme])
 
-  const handleCopyEmail = useCallback(async () => {
-    const copied = await copyEmail()
-    setCopyStatus(copied ? 'copied' : 'failed')
+  const handleCopyEmail = useCallback(async (address: string = profile.email) => {
+    const ok = await copyEmail(address)
+    setCopyStatus({ kind: ok ? 'copied' : 'failed', address })
     window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setCopyStatus(null), copied ? 2400 : 4200)
+    toastTimer.current = window.setTimeout(() => setCopyStatus(null), ok ? 2400 : 4200)
   }, [])
 
   const navigate = useCallback((id: string) => {
@@ -158,7 +158,8 @@ export default function App() {
   }, [selectProject])
 
   const zh = locale === 'zh'
-  const copied = copyStatus === 'copied'
+  const copied = copyStatus?.kind === 'copied'
+  const copiedEmail = copied ? copyStatus.address : null
 
   return (
     <MotionConfig reducedMotion="user">
@@ -184,7 +185,7 @@ export default function App() {
         />
 
         <main id="main-content" tabIndex={-1}>
-          <Hero theme={theme} locale={locale} copied={copied} onCopyEmail={handleCopyEmail} />
+          <Hero theme={theme} locale={locale} copied={copiedEmail === profile.email} onCopyEmail={() => handleCopyEmail(profile.email)} />
           <Suspense fallback={<ShowcaseSkeleton zh={zh} />}>
             <MotionTrackShowcase theme={theme} locale={locale} scrollTo={scrollTo} onOpenCaseStudy={openCaseStudy} />
             <ReadyProbe onReady={realignAfterShowcase} />
@@ -198,7 +199,7 @@ export default function App() {
           <AboutSection locale={locale} />
         </main>
 
-        <ContactFooter locale={locale} shortcut={shortcut} copied={copied} onCopyEmail={handleCopyEmail} />
+        <ContactFooter locale={locale} shortcut={shortcut} copiedEmail={copiedEmail} onCopyEmail={handleCopyEmail} />
 
         {overlay && (
           <Modal
@@ -236,7 +237,7 @@ export default function App() {
           <AnimatePresence>
             {copyStatus && (
               <motion.div
-                key={copyStatus}
+                key={`${copyStatus.kind}-${copyStatus.address}`}
                 initial={{ y: 30, scale: 0.72 }}
                 animate={{ y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 14, scale: 0.86, transition: { duration: 0.2, ease: EASE } }}
@@ -254,8 +255,8 @@ export default function App() {
                 >
                   {copied ? <Check size={14} strokeWidth={2.5} /> : <TriangleAlert size={14} strokeWidth={2.25} />}
                 </motion.span>
-                {copied && (zh ? '邮箱地址已复制' : 'Email address copied')}
-                {copyStatus === 'failed' && (zh ? '复制失败。可在联系方式中选择邮箱地址。' : 'Copy failed. You can select the address in Contact.')}
+                {copied && (zh ? `已复制 ${copyStatus.address}` : `Copied ${copyStatus.address}`)}
+                {copyStatus.kind === 'failed' && (zh ? '复制失败。可在联系方式中选择邮箱地址。' : 'Copy failed. You can select the address in Contact.')}
               </motion.div>
             )}
           </AnimatePresence>

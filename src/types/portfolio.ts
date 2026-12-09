@@ -61,6 +61,7 @@ export type Profile = {
   githubUrl: string
   linkedinUrl: string
   email: string
+  workEmail: string
   resumePdf: string
   skills: SkillGroup[]
   stats: StatItem[]

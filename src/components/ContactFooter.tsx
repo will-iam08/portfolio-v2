@@ -15,8 +15,8 @@ import type { Locale } from '@/types/portfolio'
 type ContactFooterProps = {
   locale: Locale
   shortcut: string
-  copied: boolean
-  onCopyEmail: () => void
+  copiedEmail: string | null
+  onCopyEmail: (address?: string) => void
 }
 
 const EASE = [0.22, 1, 0.36, 1] as const
@@ -139,8 +139,10 @@ function MagneticLink({ href, children }: { href: string; children: ReactNode })
   )
 }
 
-export function ContactFooter({ locale, shortcut, copied, onCopyEmail }: ContactFooterProps) {
+export function ContactFooter({ locale, shortcut, copiedEmail, onCopyEmail }: ContactFooterProps) {
   const zh = locale === 'zh'
+  const schoolCopied = copiedEmail === profile.email
+  const workCopied = copiedEmail === profile.workEmail
   const outbound = [
     { label: 'GitHub', href: profile.githubUrl },
     { label: 'LinkedIn', href: profile.linkedinUrl },
@@ -173,20 +175,55 @@ export function ContactFooter({ locale, shortcut, copied, onCopyEmail }: Contact
                 : noBreak('Open to conversations about software, firmware, and systems co-op roles.')}
             </motion.p>
 
-            <motion.div variants={rise} className="mt-10 lg:mt-12">
-              <MagneticLink href={`mailto:${profile.email}`}>{profile.email}</MagneticLink>
+            <motion.div variants={rise} className="mt-10 space-y-5 lg:mt-12">
+              <div>
+                <p className="mb-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-muted uppercase">
+                  {zh ? '学校邮箱 · UWaterloo' : 'University · Co-op'}
+                </p>
+                <MagneticLink href={`mailto:${profile.email}`}>{profile.email}</MagneticLink>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hairline/70 pt-5">
+                <span className="font-mono text-[11px] font-medium tracking-[0.14em] text-muted uppercase">
+                  {zh ? '工作邮箱' : 'Work'}
+                </span>
+                <a
+                  href={`mailto:${profile.workEmail}`}
+                  className="font-mono text-base font-medium tracking-tight text-ink transition-colors hover:text-accent-fg sm:text-lg"
+                >
+                  {profile.workEmail}
+                </a>
+                <motion.button
+                  type="button"
+                  onClick={() => onCopyEmail(profile.workEmail)}
+                  whileTap={{ scale: 0.97 }}
+                  transition={PRESS}
+                  className="btn btn-glass py-1.5 px-3 font-mono text-[12px]"
+                >
+                  {workCopied ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Check size={13} strokeWidth={2.25} aria-hidden="true" />
+                      {zh ? '已复制' : 'Copied'}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
+                      {zh ? '复制工作邮箱' : 'Copy work email'}
+                    </span>
+                  )}
+                </motion.button>
+              </div>
             </motion.div>
 
             <motion.div variants={rise} className="mt-10 flex flex-wrap items-center gap-3">
               <motion.button
                 type="button"
-                onClick={onCopyEmail}
+                onClick={() => onCopyEmail(profile.email)}
                 whileTap={{ scale: 0.97 }}
                 transition={PRESS}
                 className="btn btn-primary min-w-[9.5rem] font-mono text-[13px]"
               >
                 <AnimatePresence mode="wait" initial={false}>
-                  {copied ? (
+                  {schoolCopied ? (
                     <motion.span
                       key="copied"
                       initial={{ y: 10, scale: 0.9 }}
@@ -216,7 +253,7 @@ export function ContactFooter({ locale, shortcut, copied, onCopyEmail }: Contact
                       className="inline-flex items-center gap-2"
                     >
                       <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
-                      {zh ? '复制邮箱' : 'Copy email'}
+                      {zh ? '复制学校邮箱' : 'Copy UWaterloo email'}
                     </motion.span>
                   )}
                 </AnimatePresence>

@@ -13,7 +13,7 @@ type CommandPaletteProps = {
   onNavigate: (sectionId: string) => void
   onToggleTheme: () => void
   onToggleLocale: () => void
-  onCopyEmail: () => void
+  onCopyEmail: (address?: string) => void
 }
 
 const sections = [
@@ -64,11 +64,18 @@ export function CommandPalette({
       run: onToggleLocale,
     },
     {
-      id: 'email',
-      label: zh ? '复制电子邮件地址' : 'Copy email address',
-      keywords: 'email copy 邮箱',
+      id: 'email-school',
+      label: zh ? '复制学校邮箱' : 'Copy UWaterloo email',
+      keywords: 'email copy school uwaterloo 邮箱 学校',
       detail: profile.email,
-      run: onCopyEmail,
+      run: () => onCopyEmail(profile.email),
+    },
+    {
+      id: 'email-work',
+      label: zh ? '复制工作邮箱' : 'Copy work email',
+      keywords: 'email copy work gmail 邮箱 工作',
+      detail: profile.workEmail,
+      run: () => onCopyEmail(profile.workEmail),
     },
     ...[
       { id: 'github', label: zh ? '打开 GitHub' : 'Open GitHub', href: profile.githubUrl },

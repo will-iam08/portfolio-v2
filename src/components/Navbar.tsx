@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MouseEvent } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { Menu, Moon, Search, Sun, X } from 'lucide-react'
 import type { Locale, Theme } from '@/types/portfolio'
 
@@ -19,6 +20,11 @@ const links = [
   { id: 'about', en: 'About', zh: '关于' },
   { id: 'contact', en: 'Contact', zh: '联系' },
 ] as const
+
+const EASE = [0.22, 1, 0.36, 1] as const
+// Critically damped: the underline lands without a wobble.
+const UNDERLINE_SPRING = { type: 'spring', stiffness: 520, damping: 46, mass: 0.9 } as const
+const PRESS_SPRING = { type: 'spring', stiffness: 640, damping: 32 } as const
 
 function useActiveSection() {
   const [active, setActive] = useState<string | undefined>()
@@ -51,7 +57,26 @@ function useActiveSection() {
   return active
 }
 
-const iconButton = 'inline-flex h-9 items-center justify-center rounded-md border border-hairline px-2.5 text-xs font-medium text-muted hover:border-ink/30 hover:text-ink'
+/** Swaps a glyph with a short turn; decorative only, the button keeps its aria-label. */
+function IconSwap({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.span
+        key={id}
+        className="inline-flex"
+        initial={{ rotate: -75, scale: 0.55, opacity: 0 }}
+        animate={{ rotate: 0, scale: 1, opacity: 1 }}
+        exit={{ rotate: 75, scale: 0.55, opacity: 0 }}
+        transition={{ duration: 0.16, ease: EASE }}
+      >
+        {children}
+      </motion.span>
+    </AnimatePresence>
+  )
+}
+
+const iconButton =
+  'inline-flex h-9 items-center justify-center rounded-md border border-hairline px-2 text-xs font-medium text-muted transition-colors duration-200 hover:border-ink/30 hover:text-ink sm:px-2.5'
 
 export function Navbar({
   theme, locale, shortcut, onToggleTheme, onToggleLocale, onOpenPalette, onNavigate,
@@ -101,12 +126,12 @@ export function Navbar({
     >
       <nav
         aria-label={zh ? '主导航' : 'Primary'}
-        className="relative mx-auto flex h-[var(--nav-height)] max-w-6xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8"
+        className="relative mx-auto flex h-[var(--nav-height)] max-w-6xl items-center justify-between gap-2 px-5 sm:gap-4 sm:px-8"
       >
         <a href="#top" onClick={event => navigate(event, 'top')} className="group flex items-baseline gap-2.5">
-          <span className="text-[15px] font-semibold tracking-tight text-ink">William Li</span>
-          <span className="hidden font-mono text-[11px] text-muted group-hover:text-accent-fg lg:inline">
-            {zh ? '滑铁卢 · 计算机工程' : 'CE // UW'}
+          <span className="text-[15px] font-semibold tracking-title text-ink">William Li</span>
+          <span className="hidden font-mono text-[11px] text-muted transition-colors duration-200 group-hover:text-accent-fg lg:inline">
+            {zh ? '滑铁卢 · 计算机工程' : 'CE / UW'}
           </span>
           <span className="sr-only">{zh ? '，回到顶部' : ', back to top'}</span>
         </a>
@@ -119,17 +144,28 @@ export function Navbar({
                   href={`#${link.id}`}
                   aria-current={active === link.id ? 'location' : undefined}
                   onClick={event => navigate(event, link.id)}
-                  className="relative inline-flex h-9 items-center px-3 text-sm text-muted hover:text-ink aria-[current=location]:text-ink"
+                  className="relative inline-flex h-9 items-center px-3 text-sm text-muted transition-colors duration-200 hover:text-ink aria-[current=location]:text-ink"
                 >
                   {link[locale]}
-                  {active === link.id && <span className="absolute inset-x-3 -bottom-[10px] h-px bg-accent" aria-hidden="true" />}
+                  {/* One shared underline: it travels between links as the active section changes.
+                      With reducedMotion="user" (App) the layout animation is skipped and it simply jumps. */}
+                  {active === link.id && (
+                    <motion.span
+                      layoutId="nav-underline"
+                      transition={UNDERLINE_SPRING}
+                      className="absolute inset-x-3 -bottom-[11px] h-px bg-accent"
+                      aria-hidden="true"
+                    />
+                  )}
                 </a>
               </li>
             ))}
           </ul>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={PRESS_SPRING}
             onClick={event => {
               event.currentTarget.focus({ preventScroll: true })
               setMenuOpen(false)
@@ -142,10 +178,12 @@ export function Navbar({
             <Search size={15} aria-hidden="true" className="md:hidden" />
             <span className="hidden md:inline">{shortcut}</span>
             <span className="sr-only">{zh ? '打开命令面板' : 'Open command palette'}</span>
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={PRESS_SPRING}
             onClick={onToggleLocale}
             aria-label={zh ? 'EN / 中文，切换到英语' : 'EN / 中文, switch to Simplified Chinese'}
             className={`${iconButton} gap-1.5 whitespace-nowrap`}
@@ -153,32 +191,40 @@ export function Navbar({
             <span lang="en" className={zh ? 'text-muted' : 'text-ink'}>EN</span>
             <span aria-hidden="true">/</span>
             <span lang="zh-CN" className={zh ? 'text-ink' : 'text-muted'}>中文</span>
-          </button>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={PRESS_SPRING}
             onClick={onToggleTheme}
             aria-label={theme === 'dark'
               ? (zh ? '切换到浅色模式' : 'Switch to light mode')
               : (zh ? '切换到深色模式' : 'Switch to dark mode')}
-            className={`${iconButton} w-9 px-0`}
+            className={`${iconButton} w-9 px-0 sm:px-0`}
           >
-            {theme === 'dark'
-              ? <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
-              : <Moon size={15} strokeWidth={1.75} aria-hidden="true" />}
-          </button>
+            <IconSwap id={theme}>
+              {theme === 'dark'
+                ? <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
+                : <Moon size={15} strokeWidth={1.75} aria-hidden="true" />}
+            </IconSwap>
+          </motion.button>
 
-          <button
+          <motion.button
             ref={menuButton}
             type="button"
+            whileTap={{ scale: 0.94 }}
+            transition={PRESS_SPRING}
             onClick={() => setMenuOpen(open => !open)}
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             aria-label={zh ? '导航菜单' : 'Navigation menu'}
-            className={`${iconButton} w-9 px-0 md:hidden`}
+            className={`${iconButton} w-9 px-0 sm:px-0 md:hidden`}
           >
-            {menuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
-          </button>
+            <IconSwap id={menuOpen ? 'close' : 'open'}>
+              {menuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
+            </IconSwap>
+          </motion.button>
         </div>
 
         <div
@@ -194,7 +240,7 @@ export function Navbar({
                   href={`#${link.id}`}
                   aria-current={active === link.id ? 'location' : undefined}
                   onClick={event => navigate(event, link.id)}
-                  className="block py-3.5 text-base text-ink aria-[current=location]:text-accent-fg"
+                  className="block py-3.5 text-base text-ink transition-colors duration-200 aria-[current=location]:text-accent-fg"
                 >
                   {link[locale]}
                 </a>

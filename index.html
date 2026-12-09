@@ -6,16 +6,19 @@
     <title>William Li · Computer Engineering</title>
     <meta
       name="description"
-      content="William Li — Computer Engineering (Co-op) at the University of Waterloo. Systems, software, and firmware portfolio."
+      content="William Li — Computer Engineering (Co-op) at the University of Waterloo. Firmware, embedded systems and full-stack software portfolio."
     />
+    <meta name="author" content="William Li" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#fafafa" />
     <meta property="og:title" content="William Li — Computer Engineering" />
     <meta
       property="og:description"
-      content="William Li — Computer Engineering (Co-op) at the University of Waterloo. Systems, software, and firmware portfolio."
+      content="William Li — Computer Engineering (Co-op) at the University of Waterloo. Firmware, embedded systems and full-stack software portfolio."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="William Li" />
+    <meta name="twitter:card" content="summary" />
 
     <link
       rel="icon"
@@ -44,16 +47,26 @@
         } catch (e) {}
       })()
     </script>
+    <!-- Paper-coloured canvas until the stylesheet lands (keep in sync with --paper in index.css) -->
+    <style>
+      html { background: #fafafa; color-scheme: light; }
+      html.dark { background: #090b0e; color-scheme: dark; }
+    </style>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <p style="max-width: 40rem; margin: 4rem auto; padding: 0 1.25rem; font: 16px/1.6 system-ui, sans-serif">
+        William Li — Computer Engineering (Co-op), University of Waterloo. This portfolio needs JavaScript to display.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

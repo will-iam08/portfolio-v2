@@ -4,18 +4,42 @@
 /* ---------------------------------------------------------------------------
    Swiss editorial design tokens
    --------------------------------------------------------------------------- */
-@theme {
+@theme static {
   --font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', ui-sans-serif, system-ui, -apple-system,
     'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas,
     'Liberation Mono', 'Noto Sans SC', monospace;
 
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Type scale — one named step per role, so every section speaks the same language.
+     display 104 → feature 76 → title 56 → heading 32 → lead 26 → body 17 → meta 12 */
+  --text-display: clamp(3.5rem, 2rem + 7.2vw, 6.5rem);
+  --text-display--line-height: 0.92;
+  --text-feature: clamp(2.75rem, 1.6rem + 5vw, 4.75rem);
+  --text-feature--line-height: 0.96;
+  --text-title: clamp(2.25rem, 1.4rem + 3.2vw, 3.5rem);
+  --text-title--line-height: 1.04;
+  --text-heading: clamp(1.625rem, 1.3rem + 1vw, 2rem);
+  --text-heading--line-height: 1.15;
+  --text-lead: clamp(1.25rem, 1.05rem + 0.8vw, 1.625rem);
+  --text-lead--line-height: 1.35;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1.25rem;
+
+  /* Optical tracking: tight on large Latin, open on small mono labels. CJK resets below. */
+  --tracking-display: -0.05em;
+  --tracking-title: -0.03em;
+  --tracking-label: 0.1em;
 }
 
 :root {
   --nav-height: 3.5rem;
   --anchor-offset: calc(var(--nav-height) + 1rem);
+  /* Space between a section header (rule + kicker + title) and its content */
+  --folio-gap: 1.75rem;
+  /* Kicker label column: index (2 digits) + 0.75rem + 1.75rem micro-rule + 0.75rem */
+  --kicker-indent: 4.3rem;
   --paper: #fafafa;
   --elevated: #ffffff;
   --ink: #0b0d10;
@@ -26,12 +50,18 @@
   --accent-fg: #0369a1;
 }
 
+@media (min-width: 40rem) {
+  :root {
+    --folio-gap: 2.5rem;
+  }
+}
+
 .dark {
   --paper: #090b0e;
   --elevated: #101318;
   --ink: #f3f5f8;
   --muted: #94a3b8;
-  --hairline: #1e242e;
+  --hairline: #222934;
   --accent: #38bdf8;
   --accent-fg: #38bdf8;
 }
@@ -77,6 +107,12 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+  }
+
+  /* JetBrains Mono ships programming ligatures; "//" and "->" must stay literal. */
+  .font-mono,
+  :is(code, kbd, samp) {
+    font-variant-ligatures: none;
   }
 
   ::selection {
@@ -158,31 +194,194 @@ html[data-scroll-locked] {
   from { transform: translateY(-0.5rem); }
 }
 
-/* CJK: tight Latin tracking looks cramped on Han glyphs — reset it on headings */
-html[lang='zh-CN'] :is(h1, h2, h3, h4) {
+/* ---------------------------------------------------------------------------
+   CJK optical balance
+   Han glyphs fill the full em-box: they need no negative tracking, more
+   leading, a touch more size for mono labels, and Latin/Han auto-spacing.
+   --------------------------------------------------------------------------- */
+html[lang='zh-CN'] {
+  --tracking-title: 0em;
+  --tracking-label: 0.06em;
+  --text-meta: 0.8125rem;
+  text-autospace: normal;
+}
+html[lang='zh-CN'] :is(h2, h3, h4) {
   letter-spacing: 0;
+  line-height: 1.28;
+}
+html[lang='zh-CN'] .leading-relaxed {
+  line-height: 1.8;
+}
+html[lang='zh-CN'] .leading-snug {
+  line-height: 1.5;
+}
+html[lang='zh-CN'] .text-lead {
+  line-height: 1.5;
 }
 
 /* ---------------------------------------------------------------------------
-   Utilities
+   Folio system — every section opens the same way:
+   hairline rule → kicker (index · micro-rule · label) → title → meta.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .folio {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+    margin-bottom: var(--folio-gap);
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .kicker {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: var(--text-meta);
+    line-height: 1.25rem;
+    font-weight: 500;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    text-wrap: balance;
+    color: var(--accent-fg);
+  }
+  /* Hanging index: a label that wraps returns to the label column, not under the number.
+     The index is decorative (generated, hidden from assistive tech via the empty alt). */
+  .kicker[data-index] {
+    padding-left: var(--kicker-indent);
+    text-indent: calc(var(--kicker-indent) * -1);
+  }
+  /* text-indent is inherited: block-level children (e.g. inline-block clauses) must not pick it up */
+  .kicker[data-index] > * {
+    text-indent: 0;
+  }
+  .kicker[data-index]::before {
+    content: attr(data-index);
+    content: attr(data-index) / '';
+    display: inline-block;
+    box-sizing: border-box;
+    width: var(--kicker-indent);
+    text-indent: 0;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(color-mix(in srgb, var(--accent) 55%, transparent) 0 0) right 0.75rem center / 1.75rem 1px no-repeat;
+  }
+
+  /* Quiet variant for in-card / in-drawer labels: muted text, accent index. */
+  .kicker--quiet {
+    color: var(--muted);
+  }
+  .kicker--quiet[data-index]::before {
+    color: var(--accent-fg);
+  }
+
+  /* Small tactile key cap for keyboard hints */
+  .keycap {
+    padding: 0.0625rem 0.4rem;
+    border: 1px solid var(--hairline);
+    border-bottom-width: 2px;
+    border-radius: 0.3125rem;
+    background: var(--elevated);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    color: var(--ink);
+  }
+
+  /* Whole-card click target: the ring is drawn on the card, not the small label. */
+  .card-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .card-link:focus-visible {
+    outline: none;
+  }
+  .card-link:focus-visible::after {
+    outline: 2px solid var(--accent-fg);
+    outline-offset: -3px;
+  }
+
+  /* Underline that draws in from the left (transform only) */
+  .link-sweep {
+    position: relative;
+  }
+  .link-sweep::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: -0.08em;
+    height: max(1px, 0.045em);
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 460ms var(--ease-out-expo);
+  }
+  .link-sweep:focus-visible::after {
+    transform: scaleX(1);
+  }
+  @media (hover: hover) {
+    .link-sweep:hover::after {
+      transform: scaleX(1);
+    }
+  }
+}
+
+/* Showcase header adapter.
+   MotionTrackShowcase lives in src/components/three (read-only for UI work), so its
+   header is aligned with the folio system from here. Unlayered on purpose: it must
+   win over the Tailwind utilities that component carries. */
+#showcase > header {
+  margin-bottom: var(--folio-gap);
+}
+#showcase > header > div > p:first-child {
+  padding-left: var(--kicker-indent);
+  text-indent: calc(var(--kicker-indent) * -1);
+  font-size: var(--text-meta);
+  line-height: 1.25rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+#showcase > header > div > p:first-child::before {
+  content: '01';
+  content: '01' / '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--kicker-indent);
+  text-indent: 0;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(color-mix(in srgb, var(--accent) 55%, transparent) 0 0) right 0.75rem center / 1.75rem 1px no-repeat;
+}
+#showcase-title {
+  font-size: var(--text-feature);
+  line-height: var(--text-feature--line-height);
+  letter-spacing: var(--tracking-display);
+}
+
+/* ---------------------------------------------------------------------------
+   Layout helpers
    --------------------------------------------------------------------------- */
 
-/* Delicate architectural grid. Apply to an absolutely-positioned, pointer-events-none layer. */
-.bg-swiss-grid {
+/* Hero grid: rules start on the content's left edge, so the column edge sits on a line.
+   At >= 72rem the container is 1152px (68rem of content = 17 cells of 4rem), which
+   keeps both content edges on a rule when the tile pattern is centred. */
+.hero-grid {
   background-image:
     linear-gradient(to right, color-mix(in srgb, var(--hairline) 85%, transparent) 1px, transparent 1px),
     linear-gradient(to bottom, color-mix(in srgb, var(--hairline) 85%, transparent) 1px, transparent 1px);
-  background-size: 64px 64px;
-  background-position: -1px -1px;
+  background-size: 4rem 4rem;
+  background-position: 1.25rem 0;
 }
-
-/* Dot variant for denser, quieter texture */
-.bg-swiss-dots {
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--muted) 35%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 20px 20px;
+@media (min-width: 40rem) {
+  .hero-grid {
+    background-position: 2rem 0;
+  }
+}
+@media (min-width: 72rem) {
+  .hero-grid {
+    background-position: center top;
+  }
 }
 
 .mask-fade-b {
@@ -190,6 +389,44 @@ html[lang='zh-CN'] :is(h1, h2, h3, h4) {
   mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
 }
 
+/* Metric strip: two columns on small screens (an odd last cell takes the full row),
+   one single row from lg up for any number of cells. */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.stat-grid > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (min-width: 64rem) {
+  .stat-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .stat-grid > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
+
+/* Availability dot: two soft pulses (< 5s, WCAG 2.2.2), then still. */
+.status-ping {
+  animation: status-ping 1.9s var(--ease-out-expo) 1.1s 2 both;
+}
+@keyframes status-ping {
+  from { transform: scale(1); opacity: 0.55; }
+  to { transform: scale(3.4); opacity: 0; }
+}
+
+/* Mobile menu settles in (transform only) */
+#mobile-menu:not([hidden]) {
+  animation: menu-enter 240ms var(--ease-out-expo) both;
+}
+@keyframes menu-enter {
+  from { transform: translateY(-0.375rem); }
+}
+
+/* Showcase layout (stage + sticky chapters) */
 .showcase {
   --stage-height: clamp(12rem, 43svh, 22rem);
 }
@@ -254,11 +491,29 @@ html[lang='zh-CN'] :is(h1, h2, h3, h4) {
   border-radius: 8px;
 }
 
+/* Theme switches are instant (App.tsx sets this class around the toggle): surfaces must not
+   fade while text colour flips at once, which would flash unreadable mid-tones. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Scroll reveals only ever shift position; with reduced motion they must not hold
+     content offset until they trigger and then jump. */
+  [data-reveal] {
+    transform: none !important;
   }
 }

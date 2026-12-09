@@ -1,0 +1,264 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   Swiss editorial design tokens
+   --------------------------------------------------------------------------- */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', ui-sans-serif, system-ui, -apple-system,
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas,
+    'Liberation Mono', 'Noto Sans SC', monospace;
+
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  --nav-height: 3.5rem;
+  --anchor-offset: calc(var(--nav-height) + 1rem);
+  --paper: #fafafa;
+  --elevated: #ffffff;
+  --ink: #0b0d10;
+  --muted: #525866;
+  --hairline: #e4e6eb;
+  --accent: #0284c7;
+  /* Accessible accent for small text on paper (>= 4.5:1) */
+  --accent-fg: #0369a1;
+}
+
+.dark {
+  --paper: #090b0e;
+  --elevated: #101318;
+  --ink: #f3f5f8;
+  --muted: #94a3b8;
+  --hairline: #1e242e;
+  --accent: #38bdf8;
+  --accent-fg: #38bdf8;
+}
+
+/* Expose tokens as Tailwind colors: bg-paper, bg-elevated, text-ink, text-muted,
+   border-hairline, text-accent, text-accent-fg ... (reads live CSS vars => theme-aware) */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-elevated: var(--elevated);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-hairline: var(--hairline);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+}
+
+/* ---------------------------------------------------------------------------
+   Base
+   NOTE: never put overflow:hidden / overflow-x:hidden on html, body or <main>.
+   position: sticky (MotionTrackShowcase) breaks when an ancestor becomes a
+   scroll container. Use overflow-x: clip on individual leaf sections instead.
+   --------------------------------------------------------------------------- */
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-padding-top: var(--anchor-offset);
+    scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-fg);
+    outline-offset: 3px;
+  }
+
+  button {
+    cursor: pointer;
+  }
+  :is(a, button) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+}
+
+[data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+html[data-scroll-locked] {
+  overflow: clip;
+  overscroll-behavior: none;
+}
+
+.skip-link:not(:focus) {
+  transform: translateY(calc(-100% - 1rem));
+}
+
+.site-dialog {
+  position: fixed;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  background: var(--elevated);
+  color: var(--ink);
+  box-shadow: 0 18px 72px #0005;
+}
+
+.site-dialog::backdrop {
+  background: #06090d9c;
+  backdrop-filter: blur(3px);
+}
+
+.site-dialog--drawer {
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(100%, 42rem);
+  height: 100dvh;
+  animation: drawer-enter 330ms var(--ease-out-expo) both;
+}
+
+.site-dialog--palette {
+  --dialog-top: min(11dvh, 6rem);
+  inset: var(--dialog-top) 0 auto;
+  margin: 0 auto;
+  width: min(calc(100% - 2rem), 36rem);
+  max-height: calc(100dvh - var(--dialog-top) - 1rem);
+  overflow: auto;
+  border-radius: 0.5rem;
+  animation: palette-enter 200ms var(--ease-out-expo) both;
+}
+
+.site-dialog--palette > div {
+  max-height: calc(100dvh - var(--dialog-top) - 1rem - 2px);
+}
+
+@keyframes drawer-enter {
+  from { transform: translateX(100%); }
+}
+
+@keyframes palette-enter {
+  from { transform: translateY(-0.5rem); }
+}
+
+/* CJK: tight Latin tracking looks cramped on Han glyphs — reset it on headings */
+html[lang='zh-CN'] :is(h1, h2, h3, h4) {
+  letter-spacing: 0;
+}
+
+/* ---------------------------------------------------------------------------
+   Utilities
+   --------------------------------------------------------------------------- */
+
+/* Delicate architectural grid. Apply to an absolutely-positioned, pointer-events-none layer. */
+.bg-swiss-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--hairline) 85%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--hairline) 85%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  background-position: -1px -1px;
+}
+
+/* Dot variant for denser, quieter texture */
+.bg-swiss-dots {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--muted) 35%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 20px 20px;
+}
+
+.mask-fade-b {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
+}
+
+.showcase {
+  --stage-height: clamp(12rem, 43svh, 22rem);
+}
+
+.showcase-stage {
+  top: var(--anchor-offset);
+  height: var(--stage-height);
+  background: radial-gradient(ellipse at 48% 36%, var(--elevated) 9%, #e5ecf0 77%, #dbe3e9 100%);
+}
+
+.dark .showcase-stage {
+  background: radial-gradient(ellipse at 48% 36%, #23333e 0%, var(--elevated) 75%, var(--paper) 100%);
+}
+
+@media (min-width: 64rem) {
+  .showcase {
+    --stage-height: min(calc(100svh - 7rem), 44rem);
+  }
+  .showcase-chapter {
+    min-height: 71svh;
+  }
+  .showcase-chapter:last-child {
+    min-height: calc(var(--stage-height) + 38svh);
+  }
+}
+
+@media (max-width: 63.999rem) {
+  .showcase-stage::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1rem - 1px) -1px auto;
+    height: 1rem;
+    background: var(--paper);
+  }
+  .showcase-chapter {
+    min-height: max(73svh, 25rem);
+  }
+  .showcase-chapter > div {
+    position: sticky;
+    top: calc(var(--anchor-offset) + var(--stage-height) + 1rem);
+  }
+  .showcase-chapter,
+  .showcase-chapter :focus-visible {
+    scroll-margin-top: calc(var(--stage-height) + 0.75rem);
+  }
+}
+
+:is(main, section, footer)[tabindex="-1"]:focus-visible {
+  outline-offset: -4px;
+}
+
+/* Slim, quiet scrollbars for the drawer */
+.scrollbar-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline) transparent;
+}
+.scrollbar-quiet::-webkit-scrollbar {
+  width: 8px;
+}
+.scrollbar-quiet::-webkit-scrollbar-thumb {
+  background: var(--hairline);
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

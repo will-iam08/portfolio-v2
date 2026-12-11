@@ -99,8 +99,8 @@ export function Hero({ copied, onCopyEmail, onScrollDown }: HeroProps) {
           </li>
           <li className="inline-flex basis-full items-center gap-2 whitespace-nowrap text-ink sm:basis-auto">
             <span className="relative flex size-1.5 shrink-0" aria-hidden="true">
-              <span className="status-ping absolute inset-0 rounded-full bg-accent" />
-              <span className="relative size-1.5 rounded-full bg-accent" />
+              <span className="status-ping absolute inset-0 rounded-full bg-sage" />
+              <span className="relative size-1.5 rounded-full bg-sage" />
             </span>
             Winter 2027 Co-op
           </li>

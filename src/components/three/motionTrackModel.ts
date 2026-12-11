@@ -341,7 +341,7 @@ export function createMotionTrackScene(
     renderer = output
     output.setClearColor(0, 0)
     output.toneMapping = THREE.ACESFilmicToneMapping
-    output.toneMappingExposure = 1.05
+    output.toneMappingExposure = 0.90
     canvas.className = 'block size-full'
     canvas.setAttribute('aria-hidden', 'true')
 
@@ -605,10 +605,10 @@ export function createMotionTrackScene(
 
       const lightShift = clamp(open * 0.89 + curlAngle * 0.38 + sync * 0.94, 0, 1)
       key.position.set(lerp(-4.8, -1.4, orbit) - open * 2.4, 6.2 + open * 2.0, 4.6 - sync * 2.8)
-      key.intensity = (dark ? 2.45 : 2.62) + (1 - orbit) * 0.38 - lightShift * 0.37
+      key.intensity = (dark ? 1.65 : 1.85) + (1 - orbit) * 0.25 - lightShift * 0.22
       rim.position.set(lerp(-1.1, 5.2, orbit) + sync * 1.1, 2.5 + open * 1.3, -4.8 + curlAngle * 1.98)
       rim.color.copy(neutralRim).lerp(accentRim, lightShift)
-      rim.intensity = (dark ? 2.25 : 1.7) + 0.8 * lightShift + 0.55 * Math.sin(orbit * Math.PI)
+      rim.intensity = (dark ? 1.45 : 1.15) + 0.45 * lightShift + 0.30 * Math.sin(orbit * Math.PI)
       shadow.position.set(0.19 * sync, -1.76 - strapDrop * 1.70, open * 0.12)
       shadow.scale.set(4.1 + 1.42 * open + sync, 1, 4.2 + 0.74 * bend + open)
       shadow.material.opacity = (dark ? 0.82 : 0.24) * (1 - 0.41 * bend)
@@ -700,16 +700,16 @@ export function createMotionTrackScene(
 
     function setTheme(theme: Theme) {
       dark = theme === 'dark'
-      scene.environmentIntensity = dark ? 0.83 : 0.95
-      sky.color.setHex(dark ? 0xdce4ee : 0xf5f8fc)
-      sky.groundColor.setHex(dark ? 0x464e58 : 0x8c949e)
-      sky.intensity = dark ? 0.92 : 1.21
-      key.color.setHex(0xffffff)
-      neutralRim.setHex(0xedf3fb)
-      accentRim.setHex(0xcde0f6)
-      fill.intensity = dark ? 0.46 : 0.68
-      shadow.material.color.setHex(dark ? 0x07090d : 0x59626d)
-      reflection.material.color.setHex(dark ? 0x556478 : 0xf2f6fb)
+      scene.environmentIntensity = dark ? 0.50 : 0.64
+      sky.color.setHex(dark ? 0xe3e1dc : 0xf4f2ee)
+      sky.groundColor.setHex(dark ? 0x353330 : 0x76726b)
+      sky.intensity = dark ? 0.58 : 0.80
+      key.color.setHex(0xfdfcfa)
+      neutralRim.setHex(0xedeae4)
+      accentRim.setHex(0xd8e4f0)
+      fill.intensity = dark ? 0.28 : 0.44
+      shadow.material.color.setHex(dark ? 0x070606 : 0x6b655d)
+      reflection.material.color.setHex(dark ? 0x423e39 : 0xf2eee7)
       const radioColor = dark ? 0x68acee : 0x2b6cb0
       trailMaterial.color.setHex(radioColor)
       packets.forEach(packet => packet.material.color.setHex(radioColor))

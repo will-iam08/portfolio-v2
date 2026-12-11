@@ -129,7 +129,7 @@ export const projects: Project[] = [
     media: {
       videoMp4: `${import.meta.env.BASE_URL}projects/motion-track/motion-track-demo.mp4`,
       poster: `${import.meta.env.BASE_URL}projects/motion-track/poster.png`,
-      duration: '0:31',
+      duration: '0:19',
       caption: 'Walkthrough of sensor telemetry, a live forearm set, and the Patient, Doctor, and Admin portals',
     },
   },

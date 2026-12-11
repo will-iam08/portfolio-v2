@@ -613,30 +613,54 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
   const [driven, setDriven] = useState(false)
   const mood = useMood()
 
-  // Scroll-driven cinema curtain: the dark screening room rises from bone paper as a framed
-  // widescreen monolith, glides wide to full-bleed as you enter, warms up the overhead projector
-  // lamp inside the room, and gently frames back down as you step out into About.
+  // House lights dimming: when #theatre occupies the main viewport, the entire page smoothly dims
+  // from bone paper to cinema charcoal (#0e0e0d) with zero hard horizontal edge or box cut.
+  // Leaving upward into Projects or downward into About brings the house lights smoothly back up.
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el) return
+    let raf = 0
+    let active = false
+
+    function syncHouseLights() {
+      raf = 0
+      const rect = el!.getBoundingClientRect()
+      const vh = window.innerHeight || 900
+      const inTheatre = rect.top < vh * 0.54 && rect.bottom > vh * 0.36
+      if (inTheatre !== active) {
+        active = inTheatre
+        if (active) document.documentElement.dataset.cinema = 'true'
+        else delete document.documentElement.dataset.cinema
+      }
+    }
+
+    function schedule() {
+      if (!raf) raf = requestAnimationFrame(syncHouseLights)
+    }
+
+    syncHouseLights()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule, { passive: true })
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      delete document.documentElement.dataset.cinema
+    }
+  }, [])
+
+  // Overhead projector lamp warms up smoothly once the room enters, and dims back down on exit.
   const { scrollYProgress: enterProgress } = useScroll({
     target: sectionRef,
-    offset: ['start end', 'start 0.14'],
+    offset: ['start 0.85', 'start 0.2'],
   })
   const { scrollYProgress: exitProgress } = useScroll({
     target: sectionRef,
-    offset: ['end 0.96', 'end 0.14'],
-  })
-  const curtainClip = useTransform([enterProgress, exitProgress], ([enter, exit]) => {
-    const e = Math.min(1, Math.max(0, Number(enter)))
-    const x = Math.min(1, Math.max(0, Number(exit)))
-    // Smoothstep both ends so the cinema frame eases cleanly without abrupt corners.
-    const smoothEnter = e * e * (3 - 2 * e)
-    const smoothExit = x * x * (3 - 2 * x)
-    const inset = (1 - smoothEnter) * 3.2 + smoothExit * 3.2
-    const radius = (1 - smoothEnter) * 28 + smoothExit * 28
-    return `inset(0% ${inset.toFixed(2)}% 0% ${inset.toFixed(2)}% round ${radius.toFixed(1)}px)`
+    offset: ['end 0.85', 'end 0.2'],
   })
   const projectorOpacity = useTransform([enterProgress, exitProgress], ([enter, exit]) => {
-    const e = Math.min(1, Math.max(0, (Number(enter) - 0.22) / 0.62))
-    const x = Math.min(1, Math.max(0, (Number(exit) - 0.15) / 0.65))
+    const e = Math.min(1, Math.max(0, Number(enter)))
+    const x = Math.min(1, Math.max(0, Number(exit)))
     return e * (1 - x)
   })
 
@@ -681,14 +705,7 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
       className="theatre-room"
       style={moodRgb ? ({ '--theatre-mood': moodRgb } as CSSProperties) : undefined}
     >
-      {/* Expanding dark screening-room shell on a sibling layer so position: sticky inside stays native. */}
-      <motion.div
-        aria-hidden="true"
-        className="theatre-backdrop"
-        style={reduced ? undefined : { clipPath: curtainClip }}
-      />
-
-      {/* The projector, pinned under the nav. Warms up softly once the screening room opens. */}
+      {/* The projector, pinned under the nav. Warms up softly once the house lights dim. */}
       <div className="theatre-sky" aria-hidden="true">
         <motion.div
           className="theatre-sky__veil"

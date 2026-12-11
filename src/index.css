@@ -49,18 +49,20 @@
   /* Kicker label column: index (2 digits) + 0.75rem + 1.75rem micro-rule + 0.75rem */
   --kicker-indent: 4.3rem;
 
-  /* Archival bone paper ---------------------------------------------------- */
+  /* Archival bone paper — 3-tone surface system + 3-color accent triad */
   --page-paper: #f4f1ea;
   --paper: #f4f1ea;
   --elevated: #faf8f3;
+  --footer-bg: #e6dfd3;
   --ink: #141311;
   --muted: #635e56;
   --hairline: #ddd6ca;
   --accent: #a63a2b;
   /* Accessible vermilion for small text on paper (6.97:1) */
   --accent-fg: #932f21;
-  --accent-2: #932f21; /* legacy alias: the old second accent now folds into the one warm accent */
-  --brass: #8a6420; /* aged brass for light surfaces (4.7:1); the theatre uses its own, brighter brass */
+  --accent-2: #932f21; /* legacy alias */
+  --brass: #8a6420; /* aged brass for light surfaces (4.7:1); cinema uses brighter brass */
+  --sage: #2f5d50; /* architectural pine-sage (7.6:1 on bone/linen — 3rd accent) */
   --ivory: #f1ede6;
 
   /* Flat surfaces: a mat, not a glow. */
@@ -83,11 +85,12 @@
   --btn-primary-fg: #f4f1ea;
 }
 
-/* Film charcoal ------------------------------------------------------------------ */
+/* Film charcoal — 3-tone dark surface system + 3-color accent triad */
 .dark {
   --page-paper: #0e0e0d;
   --paper: #0e0e0d;
   --elevated: #161513;
+  --footer-bg: #191714;
   --ink: #efece6;
   --muted: #9d978e;
   --hairline: #292622;
@@ -95,6 +98,7 @@
   --accent-fg: #e28b6b;
   --accent-2: #e28b6b;
   --brass: #d4a359;
+  --sage: #6fa896;
 
   --surface-inset: rgb(239 236 230 / 0.05);
   --inset-edge: rgb(239 236 230 / 0.06);
@@ -122,16 +126,15 @@
   }
 }
 
-/* The screening room is ALWAYS dark, even on the lightest page. Re-declaring the semantic tokens
-   means every text-ink / text-muted / border-hairline inside it inverts on its own. The same block
-   dresses the Screening Notes ticket and the closing panel. */
-.theatre-room,
-.site-dialog--ticket,
-.panel-dark,
-.panel-night {
+/* Cinema house-lights mode (triggered smoothly in Light Mode when scrolling into #theatre)
+   and the Screening Notes ticket modal. Uses the exact same #0e0e0d film charcoal as Dark Mode
+   so entering The Theatre has zero abrupt edge, box seam, or mismatched dark shade. */
+html[data-cinema='true'],
+.site-dialog--ticket {
   color-scheme: dark;
-  --paper: #0c0b0a;
-  --elevated: #151311;
+  --page-paper: #0e0e0d;
+  --paper: #0e0e0d;
+  --elevated: #161513;
   --ink: #f1ede6;
   --muted: #a8a094;
   --hairline: rgb(241 237 230 / 0.16);
@@ -142,11 +145,18 @@
 
   --surface-inset: rgb(241 237 230 / 0.05);
   --inset-edge: rgb(241 237 230 / 0.07);
+  --glass-bg: rgb(22 21 19 / 0.94);
+  --nav-bg: rgb(14 14 13 / 0);
+  --nav-bg-scrolled: rgb(14 14 13 / 0.9);
+  --sheet-bg: rgb(22 21 19 / 0.97);
+  --shadow-sheet: 0 30px 80px -24px rgb(0 0 0 / 0.85);
   --btn-ghost-bg: rgb(241 237 230 / 0.05);
   --btn-ghost-bg-hover: rgb(241 237 230 / 0.1);
   --btn-primary-top: #f1ede6;
   --btn-primary-bottom: #f1ede6;
-  --btn-primary-fg: #0c0b0a;
+  --btn-primary-fg: #0e0e0d;
+}
+.site-dialog--ticket {
   color: var(--ink);
 }
 
@@ -155,6 +165,7 @@
 @theme inline {
   --color-paper: var(--paper);
   --color-elevated: var(--elevated);
+  --color-footer-bg: var(--footer-bg);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-hairline: var(--hairline);
@@ -162,6 +173,7 @@
   --color-accent-fg: var(--accent-fg);
   --color-accent-2: var(--accent-2);
   --color-brass: var(--brass);
+  --color-sage: var(--sage);
   --color-ivory: var(--ivory);
 }
 
@@ -196,6 +208,11 @@
     text-rendering: optimizeLegibility;
     /* Instrument Serif ships one weight: never fake a bold. */
     font-synthesis-weight: none;
+    /* Smooth house-lights dim when entering/leaving #theatre (disabled during instant theme switch). */
+    transition: background-color 680ms var(--ease-out-expo), color 520ms var(--ease-out-expo);
+  }
+  .page-shell {
+    transition: background-color 680ms var(--ease-out-expo), color 520ms var(--ease-out-expo);
   }
 
   /* JetBrains Mono ships programming ligatures; "//" and "->" must stay literal. */
@@ -695,23 +712,7 @@ html[data-scroll-locked] {
     position: relative;
     isolation: isolate;
     overflow: clip;
-    background-color: var(--page-paper);
-  }
-  .theatre-backdrop {
-    position: absolute;
-    inset: 0;
-    z-index: -2;
-    pointer-events: none;
-    background-color: var(--paper);
-    will-change: clip-path;
-  }
-  .theatre-backdrop::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(90% 32% at 50% 0%, rgb(241 237 230 / 0.03) 0%, transparent 72%),
-      radial-gradient(90% 40% at 50% 100%, rgb(0 0 0 / 0.52) 0%, transparent 100%);
+    background-color: transparent;
   }
   .theatre-sky {
     position: sticky;
@@ -740,28 +741,28 @@ html[data-scroll-locked] {
     position: absolute;
     inset: 0;
   }
-  /* Softly feathered at the top edge so the overhead beam blooms inside the screening room
-     instead of getting sliced flat against the ceiling boundary. */
+  /* Softly feathered top and bottom so the overhead beam blooms naturally inside the
+     unified #0e0e0d canvas with zero visible horizontal cut or rectangular box seam. */
   .theatre-light::before {
     background: radial-gradient(
-      68% 54% at 50% 18%,
+      66% 52% at 50% 24%,
       rgb(var(--theatre-mood, 212 163 89) / 0.16) 0%,
-      rgb(var(--theatre-mood, 212 163 89) / 0.06) 44%,
+      rgb(var(--theatre-mood, 212 163 89) / 0.055) 46%,
       transparent 100%
     );
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 68%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 68%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 68%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 68%, transparent 100%);
   }
   .theatre-light::after {
     background: conic-gradient(
-      from 180deg at 50% -2%,
-      rgb(var(--theatre-mood, 212 163 89) / 0.085) 0deg,
+      from 180deg at 50% 2%,
+      rgb(var(--theatre-mood, 212 163 89) / 0.08) 0deg,
       transparent 24deg,
       transparent 336deg,
-      rgb(var(--theatre-mood, 212 163 89) / 0.085) 360deg
+      rgb(var(--theatre-mood, 212 163 89) / 0.08) 360deg
     );
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.9) 18%, rgb(0 0 0 / 0.5) 48%, transparent 78%);
-    mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.9) 18%, rgb(0 0 0 / 0.5) 48%, transparent 78%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.85) 26%, rgb(0 0 0 / 0.45) 54%, transparent 82%);
+    mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.85) 26%, rgb(0 0 0 / 0.45) 54%, transparent 82%);
   }
 
   /* Control bar: hairline rules, small mono tabs. The underline under the current tab is a shared

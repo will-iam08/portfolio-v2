@@ -357,7 +357,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-paper text-ink">
+      <div className="page-shell min-h-screen bg-paper text-ink">
         <CustomCursor paused={overlayActive} />
 
         <a

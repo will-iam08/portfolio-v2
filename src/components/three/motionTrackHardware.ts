@@ -153,13 +153,13 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   const matte = (color: number, roughness = 0.76, metalness = 0.02) =>
     own(new THREE.MeshStandardMaterial({ color, roughness, metalness }))
 
-  const polymer = matte(0xf2f4f7, 0.56, 0.03)
+  const polymer = matte(0xd6d5d1, 0.68, 0.02)
   polymer.bumpMap = grain(own)
-  polymer.bumpScale = 0.0055
-  const bevel = matte(0xdce1e7, 0.34, 0.22)
+  polymer.bumpScale = 0.0085
+  const bevel = matte(0xb2b4b7, 0.42, 0.16)
   bevel.bumpMap = polymer.bumpMap
   bevel.bumpScale = polymer.bumpScale
-  const tray = matte(0xe3e7ec, 0.60, 0.04)
+  const tray = matte(0xc5c4c0, 0.72, 0.02)
   const seam = matte(0x1b1e23, 0.85)
   const glass = own(new THREE.MeshPhysicalMaterial({
     color: 0x0c0f14, roughness: 0.16, metalness: 0.18, clearcoat: 0.9, clearcoatRoughness: 0.1,

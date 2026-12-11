@@ -121,7 +121,7 @@ function WaterlooClock() {
 
   return (
     <p ref={ref} className="inline-flex items-center gap-2.5 text-muted">
-      <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+      <span className="size-1.5 shrink-0 rounded-full bg-sage" aria-hidden="true" />
       <time className="font-mono text-[13px] tabular-nums text-ink" dateTime={time}>
         {time}
       </time>
@@ -452,15 +452,41 @@ function QuickNote({ onCopyText }: { onCopyText?: (text: string, message: string
 
 export function ContactFooter({ shortcut, copiedEmail, onCopyEmail, onCopyText }: ContactFooterProps) {
   return (
-    <div className="bg-[var(--page-paper)] pt-2 sm:pt-4">
-      <footer id="contact" tabIndex={-1} aria-labelledby="contact-title" className="panel-dark overflow-hidden rounded-t-[2rem] bg-[#141210] sm:rounded-t-[2.75rem]">
-      <div className="mx-auto max-w-[84rem] px-5 pt-24 pb-8 sm:px-8 lg:px-12 lg:pt-36">
-        <h2 id="contact-title" className="text-balance font-serif text-display tracking-[-0.03em] text-ink">
-          Get in touch
-        </h2>
-        <p className="mt-6 max-w-[40ch] text-balance text-lg leading-relaxed text-muted">
-          Open to Winter 2027 <span className="whitespace-nowrap">co-op</span> roles in software, firmware and hardware.
-        </p>
+    <div className="bg-paper pt-4 sm:pt-6">
+      <footer
+        id="contact"
+        tabIndex={-1}
+        aria-labelledby="contact-title"
+        className="relative rounded-t-[2rem] border-t border-hairline bg-footer-bg text-ink transition-colors duration-500 [--hairline:color-mix(in_srgb,var(--ink)_15%,transparent)] sm:rounded-t-[2.75rem]"
+      >
+        <div className="mx-auto max-w-[84rem] px-5 pt-20 pb-10 sm:px-8 lg:px-12 lg:pt-28 lg:pb-12">
+          {/* Swiss editorial double-rule opening into the closing colophon sheet */}
+          <div className="border-t-2 border-ink pt-1">
+            <div className="border-t border-hairline pt-10 lg:pt-14">
+              <div className="grid items-end gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-7">
+                  <p className="font-mono text-[11px] tracking-[0.18em] text-sage uppercase">
+                    Contact · Waterloo, Ontario
+                  </p>
+                  <h2 id="contact-title" className="mt-4 text-balance font-serif text-display tracking-[-0.03em] text-ink">
+                    Get in touch
+                  </h2>
+                </div>
+                <div className="lg:col-span-5 lg:pb-2">
+                  <p className="inline-flex items-center gap-2 font-mono text-[11.5px] tracking-[0.06em] text-ink">
+                    <span className="relative flex size-2 shrink-0" aria-hidden="true">
+                      <span className="status-ping absolute inset-0 rounded-full bg-sage" />
+                      <span className="relative size-2 rounded-full bg-sage" />
+                    </span>
+                    Available for Winter 2027 Co-op
+                  </p>
+                  <p className="mt-3 max-w-[40ch] text-pretty text-[15.5px] leading-relaxed text-muted">
+                    Open to software, embedded firmware, and hardware engineering roles. Pick an address below or draft a quick note.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
 
         {/* A ledger: what it is, where to write, one click to copy */}
         <div className="mt-16 border-t border-ink lg:mt-24">
@@ -538,8 +564,8 @@ export function ContactFooter({ shortcut, copiedEmail, onCopyEmail, onCopyText }
             </span>
           </p>
         </div>
-      </div>
-    </footer>
+        </div>
+      </footer>
     </div>
   )
 }

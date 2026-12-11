@@ -163,7 +163,7 @@ export function CommandPalette({
         role="listbox"
         aria-label="Commands"
         hidden={!results.length}
-        className="min-h-0 max-h-96 overflow-y-auto overscroll-contain p-2"
+        className="min-h-0 max-h-[min(34rem,70dvh)] overflow-y-auto overscroll-contain p-2"
         data-lenis-prevent
       >
         {visibleGroups.map(group => (

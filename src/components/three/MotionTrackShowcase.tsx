@@ -17,8 +17,8 @@ type MotionTrackShowcaseProps = {
 type Workbench = { explode: 0 | 1 | null; part: HardwarePartId }
 const initialWorkbench: Workbench = { explode: null, part: 'all' }
 const panel = 'border border-[var(--hairline)] bg-[var(--elevated)]'
-const pressed = 'aria-pressed:bg-[var(--studio-selected)] aria-pressed:text-[var(--ink)]'
-const hardwareButton = `inline-flex min-h-9 items-center justify-center gap-2 px-2.5 font-mono text-[11px] whitespace-nowrap text-[var(--muted)] hover:bg-[#8290a418] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-50 ${pressed}`
+const pressed = 'aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--paper)]'
+const hardwareButton = `inline-flex min-h-9 items-center justify-center gap-2 px-2.5 font-mono text-[11px] font-medium whitespace-nowrap text-[color-mix(in_srgb,var(--ink)_82%,var(--muted))] hover:bg-[color-mix(in_srgb,var(--ink)_9%,transparent)] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-50 ${pressed}`
 
 const chapters = [
   { label: 'Wearable', start: 0, still: 0.133 },
@@ -367,10 +367,6 @@ export function MotionTrackShowcase({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
 
-  const studioColors = dark
-    ? '[--paper:#101419] [--elevated:#181e25] [--ink:#f1f4f7] [--muted:#aeb8c5] [--hairline:#343e49] [--accent:#83b8eb] [--accent-fg:#a5c9e9] [--studio-selected:#2b3847]'
-    : '[--paper:#f6f8fb] [--elevated:#f8fafc] [--ink:#17212c] [--muted:#4c5a69] [--hairline:#cbd4df] [--accent:#2c679c] [--accent-fg:#2b567d] [--studio-selected:#e2ebf4]'
-
   function chapterButtons() {
     return showcaseBeats.map((item, index) => (
       <button
@@ -381,7 +377,7 @@ export function MotionTrackShowcase({
         aria-pressed={activeBeat === index}
         title={chapters[index].label}
         onClick={() => selectBeat(index)}
-        className={`inline-grid size-8 place-items-center font-mono text-[11px] font-medium tabular-nums text-[var(--muted)] hover:bg-[#8290a418] sm:size-9 lg:size-10 ${pressed}`}
+        className={`inline-grid size-8 place-items-center font-mono text-[11px] font-medium tabular-nums text-[var(--muted)] hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-[var(--ink)] sm:size-9 lg:size-10 ${pressed}`}
       >
         {item.index}
       </button>
@@ -399,17 +395,19 @@ export function MotionTrackShowcase({
       <div
         ref={stageRef}
         data-motiontrack-stage
-        className={`sticky top-0 isolate h-[100dvh] w-full overflow-hidden text-[var(--ink)] [--studio-x:50%] lg:[--studio-x:62%] ${studioColors}`}
+        className="sticky top-0 isolate h-[100dvh] w-full overflow-hidden text-[var(--ink)] [--studio-x:50%] lg:[--studio-x:62%]"
       >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background: dark
-              ? 'radial-gradient(ellipse at var(--studio-x) 44%, #252c35 0%, #161b22 48%, #0c0f13 94%)'
-              : 'radial-gradient(ellipse at var(--studio-x) 42%, #ffffff 4%, #edf1f6 51%, #dfe5ed 100%)',
+              ? 'radial-gradient(ellipse at var(--studio-x) 46%, #1b1917 0%, #121110 50%, #0e0e0d 92%)'
+              : 'radial-gradient(ellipse at var(--studio-x) 44%, #faf8f3 0%, #f4f1ea 56%, #ebe5da 100%)',
           }}
         />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-[linear-gradient(to_bottom,var(--paper),transparent)]" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-[linear-gradient(to_top,var(--paper),transparent)]" />
 
         <div className="relative mx-auto grid size-full max-w-[105rem] grid-rows-[auto_minmax(0,1fr)_auto] gap-2.5 px-3 pt-[max(5rem,calc(var(--nav-height,3.5rem)+1rem))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-7 lg:px-[clamp(2rem,4vw,5rem)] [@media(max-height:560px)]:gap-1.5 [@media(max-height:560px)]:pt-[calc(var(--nav-height,3.5rem)+0.5rem)] [@media(max-height:560px)]:pb-2.5">
           <header className="min-w-0">
@@ -418,7 +416,7 @@ export function MotionTrackShowcase({
                 MotionTrack
               </h2>
               <p role="status" className="flex items-center gap-1.5 font-mono text-[10px] leading-none text-[var(--muted)] sm:text-[11px]">
-                <span aria-hidden="true" className={`size-1.5 rounded-full ${view === 'static' ? 'bg-[var(--muted)]' : dark ? 'bg-[#7ff5cc]' : 'bg-[#238561]'}`} />
+                <span aria-hidden="true" className={`size-1.5 rounded-full ${view === 'static' ? 'bg-[var(--muted)]' : 'bg-[var(--sage)]'}`} />
                 {view === 'static' ? 'Static view' : 'Simulated telemetry'}
               </p>
             </div>

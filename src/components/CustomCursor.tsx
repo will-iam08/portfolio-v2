@@ -18,6 +18,7 @@ html[data-custom-cursor='true'] :is(input, textarea, select, [contenteditable]:n
 type Surface = 'paper' | 'dark' | 'stage'
 
 function detectSurface(target: Element | null): Surface {
+  if (document.documentElement.dataset.cinema === 'true') return 'dark'
   if (!target) return 'paper'
   if (target.closest('.theatre-room, .panel-dark, .panel-night')) return 'dark'
   if (target.closest('[data-motiontrack-stage]')) return 'stage'

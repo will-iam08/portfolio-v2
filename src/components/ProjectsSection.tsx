@@ -171,12 +171,12 @@ function ProjectSpread({
               ref={buttonRef}
               type="button"
               aria-haspopup="dialog"
-              data-cursor="INSPECT"
+              data-cursor="OPEN"
               onClick={open}
               className="btn btn-outline group/btn"
             >
-              Inspect case study
-              <span className="sr-only"> for {name}</span>
+              Check out this project
+              <span className="sr-only"> — {name}</span>
               <ArrowRight
                 size={15}
                 strokeWidth={1.75}

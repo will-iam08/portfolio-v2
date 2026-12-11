@@ -550,7 +550,7 @@ export function MotionTrackShowcase({
               <p role="status" className="mb-1.5 font-mono text-[11px] leading-tight text-[var(--muted)]">
                 {selectedSpec ? (
                   <><span className="text-[var(--ink)]">{selectedSpec.label}</span> · {selectedSpec.spec}</>
-                ) : 'Select a component to inspect'}
+                ) : 'Select a component'}
               </p>
               <div role="group" aria-label="Hardware components" className={`grid w-full grid-cols-6 divide-x divide-[var(--hairline)] sm:flex sm:w-fit ${panel}`}>
                 {hardwareSpecs.map(part => (
@@ -590,7 +590,7 @@ export function MotionTrackShowcase({
               }}
               className="col-start-2 inline-flex min-h-9 max-w-full items-center justify-center gap-1.5 justify-self-end bg-[var(--ink)] px-2.5 py-1.5 text-left font-sans text-[11px] leading-tight font-medium text-[var(--paper)] hover:bg-[var(--accent)] hover:text-[var(--elevated)] sm:min-h-10 sm:gap-2.5 sm:px-4 sm:text-xs lg:col-start-3"
             >
-              Inspect full case study
+              Check out this project
               <ArrowRight size={14} className="shrink-0" aria-hidden="true" />
             </button>
           </footer>

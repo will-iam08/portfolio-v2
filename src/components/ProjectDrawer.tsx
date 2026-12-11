@@ -66,7 +66,7 @@ function StepButton({ project, direction, onClick }: {
         ? <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted transition-transform duration-300 ease-out group-hover/step:translate-x-1" />
         : <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted transition-transform duration-300 ease-out group-hover/step:-translate-x-1" />}
       <span className="min-w-0">
-        <span className="block text-[12px] text-muted">{next ? 'Next case study' : 'Previous case study'}</span>
+        <span className="block text-[12px] text-muted">{next ? 'Next project' : 'Previous project'}</span>
         <span className="block truncate font-serif text-[1.3rem] leading-tight text-ink">{splitTitle(project.title).name}</span>
       </span>
     </button>
@@ -102,7 +102,7 @@ export function ProjectDrawer({ project, projects, closing = false, onClose, onS
           onClick={() => { if (!closing) onClose() }}
           whileTap={{ scale: 0.94 }}
           transition={PRESS}
-          aria-label="Close case study"
+          aria-label="Close project details"
           aria-keyshortcuts="Escape"
           className="nav-btn ml-auto shrink-0 gap-2 px-3.5"
         >
@@ -114,7 +114,7 @@ export function ProjectDrawer({ project, projects, closing = false, onClose, onS
       <div
         ref={scrollRef}
         role="region"
-        aria-label="Case study content"
+        aria-label="Project details"
         tabIndex={0}
         data-lenis-prevent
         className="scrollbar-quiet min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-6 pb-12 focus-visible:outline-offset-[-3px] sm:px-8 sm:pt-8 sm:pb-16"
@@ -246,8 +246,8 @@ export function ProjectDrawer({ project, projects, closing = false, onClose, onS
                       }}
                       className="btn btn-outline"
                     >
-                      Inspect live 3D teardown
-                      <span className="sr-only"> (closes this case study and opens the 3D showcase)</span>
+                      Explore live 3D model
+                      <span className="sr-only"> (closes this drawer and opens the 3D showcase)</span>
                       <Rotate3d size={15} strokeWidth={1.75} aria-hidden="true" />
                     </button>
                   )}
@@ -260,7 +260,7 @@ export function ProjectDrawer({ project, projects, closing = false, onClose, onS
 
       {projects.length > 1 && (
         <nav
-          aria-label="Browse case studies"
+          aria-label="Browse projects"
           className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] border-t border-hairline"
         >
           {previous ? <StepButton project={previous} direction="previous" onClick={() => page(previous, -1)} /> : <span />}
@@ -273,7 +273,7 @@ export function ProjectDrawer({ project, projects, closing = false, onClose, onS
 
       {/* Announces the new case study after paging; silent on first open (the dialog is already labelled). */}
       <p role="status" className="sr-only">
-        Now showing {name}, case study {index + 1} of {projects.length}.
+        Now showing {name}, project {index + 1} of {projects.length}.
       </p>
     </div>
   )

@@ -193,7 +193,7 @@ function ProofCard({ proof, pattern, onOpenProject, onViewExperience }: {
         <button
           type="button"
           aria-haspopup="dialog"
-          data-cursor="INSPECT"
+          data-cursor="OPEN"
           onClick={event => {
             // Focus the button first, so closing the drawer hands focus back to a real control.
             event.currentTarget.focus({ preventScroll: true })
@@ -201,8 +201,8 @@ function ProofCard({ proof, pattern, onOpenProject, onViewExperience }: {
           }}
           className="link-rule group/open mt-5 inline-flex items-center gap-1.5 text-[14.5px] font-medium text-ink"
         >
-          Open case study
-          <span className="sr-only"> for {source.title}</span>
+          Check out this project
+          <span className="sr-only"> — {source.title}</span>
           <ArrowRight
             size={14}
             strokeWidth={1.75}

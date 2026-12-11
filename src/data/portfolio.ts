@@ -130,7 +130,7 @@ export const projects: Project[] = [
       videoMp4: `${import.meta.env.BASE_URL}projects/motion-track/motion-track-demo.mp4`,
       poster: `${import.meta.env.BASE_URL}projects/motion-track/poster.png`,
       duration: '0:24',
-      caption: 'Product tour of the live sensor simulator, Patient, Doctor, and Admin portals, and SQLite database sync',
+      caption: 'Product film featuring the 3D forearm wearable teardown, live rep simulator, Patient/Doctor/Admin portals, and SQLite sync',
     },
   },
 ]

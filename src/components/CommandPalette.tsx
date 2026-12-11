@@ -8,92 +8,88 @@ type CommandPaletteProps = {
   closing?: boolean
   onClose: () => void
   theme: Theme
+  soundEnabled?: boolean
   projects: Project[]
   films: Film[]
   onSelectProject: (project: Project) => void
   onSelectFilm: (film: Film) => void
   onNavigate: (sectionId: string) => void
   onToggleTheme: () => void
+  onToggleSound?: () => void
+  onTriggerShowcase?: (action: 'explode' | 'rep' | 'reset') => void
   onCopyEmail: (address?: string) => void
 }
 
 const sections = [
-  { id: 'intro', title: 'Intro', keywords: 'manifesto' },
-  { id: 'showcase', title: 'MotionTrack', keywords: 'showcase 3D wearable' },
-  { id: 'projects', title: 'Projects', keywords: 'work case studies' },
-  { id: 'theatre', title: 'Theatre', keywords: 'theater cinema movies film' },
-  { id: 'about', title: 'About', keywords: 'experience awards hobbies' },
-  { id: 'contact', title: 'Contact', keywords: 'email get in touch' },
+  { id: 'intro', title: 'Intro', detail: 'Overview', keywords: 'manifesto home top' },
+  { id: 'showcase', title: 'MotionTrack', detail: '3D Showcase', keywords: 'showcase 3D wearable hardware esp32', shortcut: '1' },
+  { id: 'projects', title: 'Projects', detail: 'Case Studies', keywords: 'work internship notebook motiontrack software', shortcut: '2' },
+  { id: 'theatre', title: 'The Theatre', detail: 'Films', keywords: 'theater cinema movies se7en la la land prestige usual suspects hail mary', shortcut: '3' },
+  { id: 'about', title: 'About', detail: 'Experience & Stack', keywords: 'experience electrium awards skills hobbies education', shortcut: '4' },
+  { id: 'contact', title: 'Contact', detail: 'Get in Touch', keywords: 'email waterloo gmail github linkedin resume', shortcut: '5' },
 ]
 
-type Action = { id: string; label: string; keywords: string; detail?: string; run: () => void }
+type Action = { id: string; label: string; keywords: string; detail?: string; shortcut?: string; run: () => void }
 
 export function CommandPalette({
-  closing = false, theme, projects, films, onClose, onNavigate, onSelectProject, onSelectFilm,
-  onToggleTheme, onCopyEmail,
+  closing = false, theme, soundEnabled = false, onClose, onNavigate,
+  onToggleTheme, onToggleSound,
 }: CommandPaletteProps) {
   const listId = useId()
   const listRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
 
-  const actions: Action[] = [
-    ...sections.map(({ id, title, keywords }) => ({
-      id: `section-${id}`,
-      label: `Jump to ${title}`,
-      keywords: `navigate ${keywords}`,
-      run: () => onNavigate(id),
-    })),
-    ...projects.map(project => ({
-      id: project.id,
-      label: project.title,
-      keywords: `open project ${project.tagline} ${project.stack.join(' ')}`,
-      detail: 'Case study',
-      run: () => onSelectProject(project),
-    })),
-    ...films.map(film => ({
-      id: film.id,
-      label: film.title,
-      keywords: `open film movie ${film.director} ${film.tags.join(' ')}`,
-      detail: `${film.year} · Film`,
-      run: () => onSelectFilm(film),
-    })),
+  const groups: { label: string; actions: Action[] }[] = [
     {
-      id: 'theme',
-      label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
-      keywords: 'toggle light dark theme mode',
-      run: onToggleTheme,
+      label: 'Sections',
+      actions: sections.map(({ id, title, detail, keywords, shortcut }) => ({
+        id: `section-${id}`,
+        label: title,
+        detail,
+        keywords,
+        shortcut,
+        run: () => onNavigate(id),
+      })),
     },
     {
-      id: 'email-school',
-      label: 'Copy UWaterloo email',
-      keywords: 'school university waterloo',
-      detail: profile.email,
-      run: () => onCopyEmail(profile.email),
+      label: 'Quick Actions',
+      actions: [
+        {
+          id: 'theme',
+          label: theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
+          keywords: 'toggle light dark theme appearance',
+          shortcut: 'T',
+          run: onToggleTheme,
+        },
+        ...(onToggleSound ? [{
+          id: 'sound',
+          label: 'Tactile sound',
+          keywords: 'mute audio foley sound',
+          detail: soundEnabled ? 'On' : 'Off',
+          shortcut: 'M',
+          run: onToggleSound,
+        }] : []),
+        {
+          id: 'resume',
+          label: 'Open résumé PDF',
+          keywords: 'cv resume pdf download',
+          detail: 'PDF',
+          run: () => window.open(profile.resumePdf, '_blank', 'noopener,noreferrer'),
+        },
+      ],
     },
-    {
-      id: 'email-work',
-      label: 'Copy work email',
-      keywords: 'gmail',
-      detail: profile.workEmail,
-      run: () => onCopyEmail(profile.workEmail),
-    },
-    ...[
-      { id: 'github', label: 'Open GitHub', href: profile.githubUrl },
-      { id: 'linkedin', label: 'Open LinkedIn', href: profile.linkedinUrl },
-      { id: 'resume', label: 'Open résumé PDF', href: profile.resumePdf },
-    ].map(({ id, label, href }) => ({
-      id, label,
-      keywords: `${id} ${href}`,
-      run: () => window.open(href, '_blank', 'noopener,noreferrer'),
-    })),
   ]
 
   const terms = query.toLowerCase().trim().split(/\s+/)
-  const results = actions.filter(action => {
-    const text = `${action.label} ${action.keywords} ${action.detail ?? ''}`.toLowerCase()
-    return terms.every(term => text.includes(term))
-  })
+  const visibleGroups = groups.map(({ label, actions }) => ({
+    label,
+    actions: actions.filter(action => {
+      const text = `${label} ${action.label} ${action.keywords} ${action.detail ?? ''}`.toLowerCase()
+      return terms.every(term => text.includes(term))
+    }),
+  })).filter(group => group.actions.length > 0)
+  const results = visibleGroups.flatMap(group => group.actions)
   const active = Math.min(selected, results.length - 1)
   const activeAction = results[active]
   const optionId = (action: Action) => `${listId}-${action.id}`
@@ -112,7 +108,7 @@ export function CommandPalette({
       const next = (active + step + results.length) % results.length
       setSelected(next)
       const list = listRef.current
-      const option = list?.children[next]
+      const option = document.getElementById(optionId(results[next]))
       if (list && option) {
         const bounds = list.getBoundingClientRect()
         const row = option.getBoundingClientRect()
@@ -148,7 +144,7 @@ export function CommandPalette({
             if (listRef.current) listRef.current.scrollTop = 0
           }}
           onKeyDown={handleKeys}
-          placeholder="Search commands, projects, or films…"
+          placeholder="Jump to a section…"
           className="min-w-0 flex-1 bg-transparent px-1 py-2 text-base placeholder:text-[var(--muted)] focus-visible:outline-offset-1"
         />
         <button
@@ -170,22 +166,36 @@ export function CommandPalette({
         className="min-h-0 max-h-96 overflow-y-auto overscroll-contain p-2"
         data-lenis-prevent
       >
-        {results.map((action, index) => (
-          <button
-            type="button"
-            role="option"
-            tabIndex={-1}
-            aria-selected={index === active}
-            key={action.id}
-            id={optionId(action)}
-            onMouseDown={event => event.preventDefault()}
-            onMouseMove={() => { if (index !== active) setSelected(index) }}
-            onClick={() => run(action)}
-            className="flex min-h-10 w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 border-l-2 border-transparent px-3 py-2 text-left text-sm aria-selected:border-[var(--accent)] aria-selected:bg-[color-mix(in_srgb,var(--accent)_9%,var(--elevated))]"
-          >
-            <span>{action.label}</span>
-            {action.detail && <span className="font-mono text-[11px] text-[var(--muted)]">{action.detail}</span>}
-          </button>
+        {visibleGroups.map(group => (
+          <div key={group.label} role="group" aria-label={group.label} className="border-t border-[var(--hairline)] py-1.5 first:border-t-0 first:pt-0">
+            <div aria-hidden="true" className="px-3 pt-2 pb-1 font-mono text-[10px] font-medium tracking-[0.12em] text-[var(--muted)] uppercase">
+              {group.label}
+            </div>
+            {group.actions.map(action => (
+              <button
+                type="button"
+                role="option"
+                tabIndex={-1}
+                aria-selected={action === activeAction}
+                aria-keyshortcuts={action.shortcut}
+                key={action.id}
+                id={optionId(action)}
+                data-cursor={action.id === 'sound' ? 'SOUND' : undefined}
+                onMouseDown={event => event.preventDefault()}
+                onMouseMove={() => { if (action !== activeAction) setSelected(results.indexOf(action)) }}
+                onClick={() => run(action)}
+                className="flex min-h-10 w-full cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 border-l-2 border-transparent px-3 py-2 text-left text-sm aria-selected:border-[var(--accent)] aria-selected:bg-[color-mix(in_srgb,var(--accent)_9%,var(--elevated))]"
+              >
+                <span>{action.label}</span>
+                {(action.detail || action.shortcut) && (
+                  <span className="ml-auto flex items-center gap-2.5 font-mono text-[11px] text-[var(--muted)]">
+                    {action.detail}
+                    {action.shortcut && <kbd aria-hidden="true" className="inline-grid min-h-5 min-w-5 place-items-center rounded-xs border border-[var(--hairline)] px-1">{action.shortcut}</kbd>}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
         ))}
       </div>
       <p role="status" className={results.length ? 'sr-only' : 'px-5 py-4 text-sm text-[var(--muted)]'}>

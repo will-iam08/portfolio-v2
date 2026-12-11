@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useInView } from 'motion/react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, ArrowUp } from 'lucide-react'
 import { ProjectVideoPreview } from '@/components/ProjectVideoPreview'
 import type { Project } from '@/types/portfolio'
 
 type ProjectsSectionProps = {
   projects: Project[]
   onSelectProject: (project: Project) => void
+  /** Travels back up to the interactive 3D workbench and opens its exploded view. */
+  onJumpTo3D?: () => void
   /** True while a dialog covers the page, so previews rest instead of playing behind it. */
   paused?: boolean
 }
@@ -45,6 +47,7 @@ function ProjectSpread({
   onTouchInViewChange,
   onFocusChange,
   onSelect,
+  onJumpTo3D,
 }: {
   project: Project
   mirrored: boolean
@@ -54,6 +57,7 @@ function ProjectSpread({
   onTouchInViewChange: (id: string, visible: boolean) => void
   onFocusChange: (id: string, focused: boolean) => void
   onSelect: (project: Project) => void
+  onJumpTo3D?: () => void
 }) {
   const { name, descriptor } = splitTitle(project.title)
   const plateRef = useRef<HTMLDivElement>(null)
@@ -162,30 +166,51 @@ function ProjectSpread({
             {extra > 0 && `, +${extra} more`}
           </p>
 
-          <button
-            ref={buttonRef}
-            type="button"
-            aria-haspopup="dialog"
-            data-cursor="INSPECT"
-            onClick={open}
-            className="btn btn-outline group/btn mt-9 self-start"
-          >
-            Inspect case study
-            <span className="sr-only"> for {name}</span>
-            <ArrowRight
-              size={15}
-              strokeWidth={1.75}
-              aria-hidden="true"
-              className="transition-transform duration-300 ease-out group-hover/btn:translate-x-1"
-            />
-          </button>
+          <div className="mt-9 flex flex-wrap items-center gap-x-8 gap-y-4 self-start">
+            <button
+              ref={buttonRef}
+              type="button"
+              aria-haspopup="dialog"
+              data-cursor="INSPECT"
+              onClick={open}
+              className="btn btn-outline group/btn"
+            >
+              Inspect case study
+              <span className="sr-only"> for {name}</span>
+              <ArrowRight
+                size={15}
+                strokeWidth={1.75}
+                aria-hidden="true"
+                className="transition-transform duration-300 ease-out group-hover/btn:translate-x-1"
+              />
+            </button>
+
+            {/* MotionTrack has a live workbench of its own, a chapter above: a quiet way back up to it. */}
+            {project.id === 'motion-track' && onJumpTo3D && (
+              <button
+                type="button"
+                data-cursor="OPEN"
+                onClick={onJumpTo3D}
+                className="link-rule group/three inline-flex items-center gap-1.5 text-[15px] font-medium text-ink"
+              >
+                Explore in 3D
+                <span className="sr-only"> (scrolls up to the MotionTrack 3D chapter)</span>
+                <ArrowUp
+                  size={14}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                  className="text-muted transition-transform duration-300 ease-out group-hover/three:-translate-y-0.5"
+                />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </article>
   )
 }
 
-export function ProjectsSection({ projects, onSelectProject, paused = false }: ProjectsSectionProps) {
+export function ProjectsSection({ projects, onSelectProject, onJumpTo3D, paused = false }: ProjectsSectionProps) {
   const canHover = useCanHover()
   const [touchVisibleIds, setTouchVisibleIds] = useState<string[]>([])
   const [focusedId, setFocusedId] = useState<string | null>(null)
@@ -228,6 +253,7 @@ export function ProjectsSection({ projects, onSelectProject, paused = false }: P
               onTouchInViewChange={handleTouchInViewChange}
               onFocusChange={handleFocusChange}
               onSelect={onSelectProject}
+              onJumpTo3D={onJumpTo3D}
             />
           ))}
         </div>

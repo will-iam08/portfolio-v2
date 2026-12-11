@@ -63,11 +63,25 @@ export type Film = {
   year: number
   director: string
   runtime: string
+  format?: string
+  moodRgb?: string
   poster: string
   pullQuote: string
   thoughts: string
   tags: string[]
 }
+
+export type HardwarePartId = 'all' | 'cover' | 'oled' | 'logic' | 'imu' | 'battery' | 'strap'
+
+export type HardwareSpec = {
+  id: Exclude<HardwarePartId, 'all'>
+  label: string
+  shortLabel: string
+  spec: string
+  detail: string
+}
+
+export type SoundCue = 'tick' | 'shutter' | 'rep' | 'toggleOn' | 'toggleOff'
 
 export type ManifestoBeat = {
   id: string

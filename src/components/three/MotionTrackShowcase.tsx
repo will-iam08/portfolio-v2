@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { ArrowDown, ArrowRight } from 'lucide-react'
-import { showcaseBeats } from '../../data/portfolio'
-import type { Theme } from '../../types/portfolio'
+import { hardwareSpecs, showcaseBeats } from '../../data/portfolio'
+import type { HardwarePartId, SoundCue, Theme } from '../../types/portfolio'
 import type { createMotionTrackScene } from './motionTrackModel'
 
 type MotionTrackShowcaseProps = {
@@ -10,7 +10,15 @@ type MotionTrackShowcaseProps = {
   scrollTo: (top: number) => void
   onOpenCaseStudy: () => void
   paused?: boolean
+  onSound?: (cue: SoundCue) => void
+  externalCommand?: { nonce: number; action: 'explode' | 'rep' | 'reset' } | null
 }
+
+type Workbench = { explode: 0 | 1 | null; part: HardwarePartId }
+const initialWorkbench: Workbench = { explode: null, part: 'all' }
+const panel = 'border border-[var(--hairline)] bg-[var(--elevated)]'
+const pressed = 'aria-pressed:bg-[var(--studio-selected)] aria-pressed:text-[var(--ink)]'
+const hardwareButton = `inline-flex min-h-9 items-center justify-center gap-2 px-2.5 font-mono text-[11px] whitespace-nowrap text-[var(--muted)] hover:bg-[#8290a418] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-50 ${pressed}`
 
 const chapters = [
   { label: 'Wearable', start: 0, still: 0.133 },
@@ -29,12 +37,6 @@ function runway(section: HTMLElement, stage: HTMLElement) {
 }
 
 function paintStage(stage: HTMLElement, progress: number, active: number, moving: boolean, reduced: boolean) {
-  const warm = 1 - smoothstep(0.15, 0.37, progress)
-  const brass = smoothstep(0.20, 0.43, progress) * (1 - 0.60 * smoothstep(0.46, 0.69, progress))
-    + 0.58 * smoothstep(0.75, 0.96, progress)
-  stage.style.setProperty('--studio-warm', String(warm))
-  stage.style.setProperty('--studio-brass', String(brass))
-  stage.style.setProperty('--studio-slide', `${(progress - 0.5) * 17}%`)
   stage.style.setProperty('--story-progress', String(progress))
   stage.style.setProperty('--scroll-hint', reduced ? '0' : String(1 - smoothstep(0.025, 0.13, progress)))
 
@@ -56,7 +58,9 @@ function chapterStyle(index: number) {
   }
 }
 
-export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused = false }: MotionTrackShowcaseProps) {
+export function MotionTrackShowcase({
+  theme, scrollTo, onOpenCaseStudy, paused = false, onSound, externalCommand,
+}: MotionTrackShowcaseProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -67,10 +71,25 @@ export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused =
   const pausedRef = useRef(paused)
   const activeRef = useRef(0)
   const retainChapter = useRef(false)
+  const dragRef = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
+  const orbitOffset = useRef({ yaw: 0, pitch: 0 })
+  const pendingRep = useRef(false)
+  const lastCommand = useRef<number | undefined>(undefined)
+  const explodeButtonRef = useRef<HTMLButtonElement>(null)
   const [activeBeat, setActiveBeat] = useState(0)
   const [view, setView] = useState<'poster' | 'scene' | 'static'>('poster')
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [workbench, setWorkbench] = useState(initialWorkbench)
+  const latestWorkbench = useRef(workbench)
+  const [dragging, setDragging] = useState(false)
+  const [hasOrbit, setHasOrbit] = useState(false)
+  const [reps, setReps] = useState(8)
   const dark = theme === 'dark'
+  const selectedSpec = hardwareSpecs.find(({ id }) => id === workbench.part)
+  const exploded = workbench.part !== 'all' || (workbench.explode === null ? activeBeat === 1 : workbench.explode === 1)
+  const canReset = hasOrbit || workbench.explode !== null || workbench.part !== 'all'
+  const commandNonce = externalCommand?.nonce
+  const commandAction = externalCommand?.action
 
   useLayoutEffect(() => {
     latestTheme.current = theme
@@ -81,6 +100,12 @@ export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused =
     pausedRef.current = paused
     sceneRef.current?.setActive(visibleRef.current && !document.hidden && !paused)
   }, [paused])
+
+  useLayoutEffect(() => {
+    latestWorkbench.current = workbench
+    sceneRef.current?.setExplodeOverride(workbench.explode)
+    sceneRef.current?.setFocusedPart(workbench.part)
+  }, [workbench])
 
   useLayoutEffect(() => {
     if (!retainChapter.current) return
@@ -164,11 +189,17 @@ export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused =
       try {
         const scene = factory(container, framing, latestTheme.current, () => {
           if (!disposed && !unavailable) setView('scene')
-        })
+        }, { onRepChange: setReps })
         sceneRef.current = scene
         scene.canvas.addEventListener('webglcontextlost', sceneUnavailable)
         scene.setReducedMotion(motion.matches)
         scene.setProgress(progress)
+        scene.setExplodeOverride(latestWorkbench.current.explode)
+        scene.setFocusedPart(latestWorkbench.current.part)
+        if (pendingRep.current) {
+          pendingRep.current = false
+          scene.triggerRep()
+        }
         scene.setActive(!document.hidden && !pausedRef.current)
       } catch {
         sceneUnavailable()
@@ -242,6 +273,42 @@ export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused =
     }
   }, [])
 
+  const simulateRep = useCallback(() => {
+    const scene = sceneRef.current
+    if (scene) {
+      if (!scene.triggerRep()) return
+    } else {
+      if (view === 'static' || pendingRep.current) return
+      pendingRep.current = true
+    }
+    onSound?.('rep')
+  }, [onSound, view])
+
+  const recenterOrbit = useCallback(() => {
+    orbitOffset.current = { yaw: 0, pitch: 0 }
+    sceneRef.current?.resetOrbit()
+    sceneRef.current?.setPointer(0, 0)
+    setHasOrbit(false)
+  }, [])
+
+  const resetWorkbench = useCallback(() => {
+    recenterOrbit()
+    setWorkbench(initialWorkbench)
+  }, [recenterOrbit])
+
+  useEffect(() => {
+    if (commandNonce === undefined || commandNonce === lastCommand.current) return
+    lastCommand.current = commandNonce
+    if (commandAction === 'explode') {
+      setWorkbench(current => ({ ...current, explode: 1 }))
+      onSound?.('toggleOn')
+    } else if (commandAction === 'rep') {
+      simulateRep()
+    } else if (commandAction === 'reset') {
+      resetWorkbench()
+    }
+  }, [commandNonce, commandAction, onSound, resetWorkbench, simulateRep])
+
   function selectBeat(index: number) {
     const stage = stageRef.current!
     const section = sectionRef.current!
@@ -256,19 +323,53 @@ export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused =
     scrollTo(window.scrollY + section.getBoundingClientRect().top + runway(section, stage) * progress)
   }
 
-  function point(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === 'touch' || !sceneRef.current) return
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || event.button !== 0 || view !== 'scene' || !sceneRef.current) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+    setDragging(true)
+    sceneRef.current.setPointer(0, 0)
+  }
+
+  function movePointer(event: PointerEvent<HTMLDivElement>) {
+    const scene = sceneRef.current
+    if (!scene) return
+    const drag = dragRef.current
+    if (drag?.id === event.pointerId) {
+      const x = event.clientX - drag.x
+      const y = event.clientY - drag.y
+      const touch = event.pointerType === 'touch'
+      if (!drag.moved) {
+        if (touch ? Math.abs(x) < 4 || Math.abs(x) <= Math.abs(y) : Math.hypot(x, y) < 4) return
+        drag.moved = true
+        setHasOrbit(true)
+      }
+      drag.x = event.clientX
+      drag.y = event.clientY
+      const offset = orbitOffset.current
+      offset.yaw -= x * 0.0085
+      if (!touch) offset.pitch = Math.max(-0.85, Math.min(0.85, offset.pitch + y * 0.007))
+      scene.setOrbitOffset(offset.yaw, offset.pitch)
+      return
+    }
+    if (drag || event.pointerType === 'touch') return
     const bounds = event.currentTarget.getBoundingClientRect()
-    sceneRef.current.setPointer(
+    scene.setPointer(
       2 * (event.clientX - bounds.left) / bounds.width - 1,
       2 * (event.clientY - bounds.top) / bounds.height - 1,
     )
   }
 
-  const panel = dark ? 'border-[#2b2824] bg-[#161513]/95' : 'border-[#ddd6ca] bg-[#faf8f3]/95'
-  const chapterButton = dark
-    ? 'aria-pressed:bg-[#342922] aria-pressed:text-[var(--ink)]'
-    : 'aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--paper)]'
+  function finishDrag(event: PointerEvent<HTMLDivElement>) {
+    if (dragRef.current?.id !== event.pointerId) return
+    dragRef.current = null
+    setDragging(false)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
+  const studioColors = dark
+    ? '[--paper:#101419] [--elevated:#181e25] [--ink:#f1f4f7] [--muted:#aeb8c5] [--hairline:#343e49] [--accent:#83b8eb] [--accent-fg:#a5c9e9] [--studio-selected:#2b3847]'
+    : '[--paper:#f6f8fb] [--elevated:#f8fafc] [--ink:#17212c] [--muted:#4c5a69] [--hairline:#cbd4df] [--accent:#2c679c] [--accent-fg:#2b567d] [--studio-selected:#e2ebf4]'
 
   function chapterButtons() {
     return showcaseBeats.map((item, index) => (
@@ -280,7 +381,7 @@ export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused =
         aria-pressed={activeBeat === index}
         title={chapters[index].label}
         onClick={() => selectBeat(index)}
-        className={`inline-grid size-8 place-items-center font-mono text-[11px] font-medium tabular-nums text-[var(--muted)] hover:bg-[var(--hairline)] sm:size-9 lg:size-10 ${chapterButton}`}
+        className={`inline-grid size-8 place-items-center font-mono text-[11px] font-medium tabular-nums text-[var(--muted)] hover:bg-[#8290a418] sm:size-9 lg:size-10 ${pressed}`}
       >
         {item.index}
       </button>
@@ -298,42 +399,17 @@ export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused =
       <div
         ref={stageRef}
         data-motiontrack-stage
-        className="sticky top-0 isolate h-[100dvh] w-full overflow-hidden text-[var(--ink)]"
+        className={`sticky top-0 isolate h-[100dvh] w-full overflow-hidden text-[var(--ink)] [--studio-x:50%] lg:[--studio-x:62%] ${studioColors}`}
       >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background: dark
-              ? 'radial-gradient(ellipse at 61% 47%, #1a1714 0%, #14120f 41%, #0c0b0a 78%)'
-              : 'radial-gradient(ellipse at 59% 44%, #faf7f1 4%, #f5f1e9 49%, #f0ece4 96%)',
+              ? 'radial-gradient(ellipse at var(--studio-x) 44%, #252c35 0%, #161b22 48%, #0c0f13 94%)'
+              : 'radial-gradient(ellipse at var(--studio-x) 42%, #ffffff 4%, #edf1f6 51%, #dfe5ed 100%)',
           }}
         />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-[14%] inset-y-0"
-          style={{
-            opacity: 'var(--studio-warm, 1)',
-            background: dark
-              ? 'radial-gradient(ellipse at 63% 32%, #e4b58c2c, #c88d6212 25%, transparent 56%)'
-              : 'radial-gradient(ellipse at 60% 36%, #fff9efcc, #fff7eb76 25%, transparent 58%)',
-            transform: 'translate3d(var(--studio-slide, -8.5%), 0, 0)',
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-[14%] inset-y-0"
-          style={{
-            opacity: 'var(--studio-brass, 0)',
-            background: dark
-              ? 'radial-gradient(ellipse at 67% 44%, #b5804838, #9f61331d 30%, transparent 60%)'
-              : 'radial-gradient(ellipse at 66% 44%, #e7ceae80, #ecd8bd48 28%, transparent 59%)',
-            transform: 'translate3d(var(--studio-slide, 0%), 0, 0)',
-          }}
-        />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-[linear-gradient(to_bottom,var(--paper),transparent)]" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-[linear-gradient(to_top,var(--paper),transparent)]" />
-        <div ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0" />
 
         <div className="relative mx-auto grid size-full max-w-[105rem] grid-rows-[auto_minmax(0,1fr)_auto] gap-2.5 px-3 pt-[max(5rem,calc(var(--nav-height,3.5rem)+1rem))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-7 lg:px-[clamp(2rem,4vw,5rem)] [@media(max-height:560px)]:gap-1.5 [@media(max-height:560px)]:pt-[calc(var(--nav-height,3.5rem)+0.5rem)] [@media(max-height:560px)]:pb-2.5">
           <header className="min-w-0">
@@ -342,7 +418,7 @@ export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused =
                 MotionTrack
               </h2>
               <p role="status" className="flex items-center gap-1.5 font-mono text-[10px] leading-none text-[var(--muted)] sm:text-[11px]">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--accent)]" />
+                <span aria-hidden="true" className={`size-1.5 rounded-full ${view === 'static' ? 'bg-[var(--muted)]' : dark ? 'bg-[#7ff5cc]' : 'bg-[#238561]'}`} />
                 {view === 'static' ? 'Static view' : 'Simulated telemetry'}
               </p>
             </div>
@@ -361,36 +437,79 @@ export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused =
             </div>
           </header>
 
-          <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[clamp(15rem,23vw,22rem)_minmax(0,1fr)_3.5rem] lg:grid-rows-1 lg:gap-x-[clamp(1rem,2vw,2.75rem)]">
-            <div
-              ref={framingRef}
-              data-cursor="INSPECT"
-              onPointerMove={point}
-              onPointerLeave={() => sceneRef.current?.setPointer(0, 0)}
-              className="relative col-start-1 row-start-1 min-h-0 min-w-0 lg:col-start-2 motion-safe:max-lg:mb-5"
-            >
-              {view !== 'scene' && (
-                <img
-                  src={`${import.meta.env.BASE_URL}showcase/motiontrack.avif`}
-                  width={1200}
-                  height={600}
-                  decoding="async"
-                  loading="lazy"
-                  alt={view === 'static' ? 'MotionTrack forearm enclosure with 08 lit on the OLED' : ''}
-                  className="absolute top-1/2 left-1/2 max-h-[92%] w-[min(98%,58rem)] -translate-1/2 object-contain saturate-75 sepia-[.45]"
-                />
-              )}
+          <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-y-2 lg:grid-cols-[clamp(15rem,23vw,22rem)_minmax(0,1fr)_3.5rem] lg:grid-rows-1 lg:gap-x-[clamp(1rem,2vw,2.75rem)]">
+            <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-1 lg:col-start-2 lg:row-start-1">
+              <div role="group" aria-label="3D workbench" className={`flex max-w-full divide-x divide-[var(--hairline)] justify-self-end ${panel}`}>
+                <button
+                  ref={explodeButtonRef}
+                  type="button"
+                  aria-pressed={exploded}
+                  disabled={view !== 'scene'}
+                  onClick={() => {
+                    setWorkbench({ explode: exploded ? 0 : 1, part: 'all' })
+                    onSound?.(exploded ? 'toggleOff' : 'toggleOn')
+                  }}
+                  className={hardwareButton}
+                >
+                  {exploded ? 'Assemble' : 'Explode'}
+                </button>
+                <button type="button" data-cursor="REP" disabled={view !== 'scene'} onClick={simulateRep} className={hardwareButton}>
+                  Simulate Rep
+                  <span aria-hidden="true" className="border-l border-[var(--hairline)] pl-2 tabular-nums text-[var(--accent-fg)]">
+                    {String(reps).padStart(2, '0')}/12
+                  </span>
+                </button>
+                {canReset && (
+                  <button type="button" onClick={() => {
+                    explodeButtonRef.current?.focus({ preventScroll: true })
+                    resetWorkbench()
+                  }} className={hardwareButton}>
+                    Reset
+                  </button>
+                )}
+                <span role="status" className="sr-only">{reps} of 12 reps</span>
+              </div>
+
+              <div
+                ref={framingRef}
+                data-cursor={view === 'scene' ? (dragging ? 'ORBIT' : 'DRAG') : undefined}
+                onPointerDown={startDrag}
+                onPointerMove={movePointer}
+                onPointerUp={finishDrag}
+                onPointerCancel={finishDrag}
+                onLostPointerCapture={finishDrag}
+                onPointerLeave={() => sceneRef.current?.setPointer(0, 0)}
+                onDoubleClick={() => {
+                  recenterOrbit()
+                  setWorkbench(current => ({ ...current, part: 'all' }))
+                }}
+                className="relative min-h-0 min-w-0 touch-pan-y overflow-hidden select-none data-[cursor=DRAG]:cursor-grab data-[cursor=ORBIT]:cursor-grabbing"
+              >
+                <div ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 [mask-image:linear-gradient(#000_92%,transparent)]" />
+                {view !== 'scene' && (
+                  <img
+                    src={`${import.meta.env.BASE_URL}showcase/motiontrack.avif`}
+                    width={1200}
+                    height={600}
+                    decoding="async"
+                    loading="lazy"
+                    draggable={false}
+                    alt={view === 'static' ? 'MotionTrack forearm enclosure with 08 lit on the OLED' : ''}
+                    className="pointer-events-none absolute top-1/2 left-1/2 max-h-[96%] w-[min(98%,58rem)] -translate-1/2 object-contain"
+                  />
+                )}
+              </div>
+
+              <p
+                className="pointer-events-none hidden items-center gap-1.5 justify-self-center text-[10px] font-medium text-[var(--muted)] motion-safe:max-lg:flex"
+                style={{ opacity: 'var(--scroll-hint, 1)' }}
+              >
+                <ArrowDown size={12} aria-hidden="true" />
+                Scroll to explore
+              </p>
             </div>
 
-            <p
-              className="pointer-events-none col-start-1 row-start-1 hidden items-center gap-1.5 self-end justify-self-center pb-1 text-[10px] font-medium text-[var(--muted)] motion-safe:max-lg:flex"
-              style={{ opacity: 'var(--scroll-hint, 1)' }}
-            >
-              <ArrowDown size={12} aria-hidden="true" />
-              Scroll to explore
-            </p>
-
-            <div className={`relative col-start-1 row-start-2 grid min-w-0 border lg:row-start-1 lg:self-center ${panel}`}>
+            <div className={`relative col-start-1 row-start-2 grid min-w-0 lg:row-start-1 lg:self-center ${panel}`}>
               {showcaseBeats.map((item, index) => (
                 <article
                   key={item.id}
@@ -429,21 +548,29 @@ export function MotionTrackShowcase({ theme, scrollTo, onOpenCaseStudy, paused =
           </div>
 
           <footer className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1.5 border-t border-[var(--hairline)] pt-2 sm:gap-x-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-            <div className="col-span-2 grid min-w-0 lg:col-span-1 [@media(max-height:440px)]:hidden">
-              {showcaseBeats.map((item, index) => (
-                <ul
-                  key={item.id}
-                  aria-hidden={activeBeat !== index}
-                  style={{ opacity: chapterStyle(index).opacity }}
-                  className="col-start-1 row-start-1 flex flex-wrap content-center items-center gap-x-2 gap-y-1 py-0.5 sm:gap-x-3"
-                >
-                  {item.chips.map(entry => (
-                    <li key={entry} className="border-l border-[var(--hairline)] pl-2 font-mono text-[10px] leading-tight text-[var(--muted)] first:border-0 first:pl-0 sm:pl-3 sm:text-[11px]">
-                      {entry}
-                    </li>
-                  ))}
-                </ul>
-              ))}
+            <div className="col-span-2 min-w-0 lg:col-span-1">
+              <p role="status" className="mb-1.5 font-mono text-[11px] leading-tight text-[var(--muted)]">
+                {selectedSpec ? (
+                  <><span className="text-[var(--ink)]">{selectedSpec.label}</span> · {selectedSpec.spec}</>
+                ) : 'Select a component to inspect'}
+              </p>
+              <div role="group" aria-label="Hardware components" className={`grid w-full grid-cols-6 divide-x divide-[var(--hairline)] sm:flex sm:w-fit ${panel}`}>
+                {hardwareSpecs.map(part => (
+                  <button
+                    key={part.id}
+                    type="button"
+                    title={part.detail}
+                    aria-pressed={part.id === workbench.part}
+                    onClick={() => {
+                      setWorkbench(current => ({ ...current, part: current.part === part.id ? 'all' : part.id }))
+                      onSound?.('tick')
+                    }}
+                    className={`${hardwareButton} max-sm:px-0.5`}
+                  >
+                    {part.shortLabel}
+                  </button>
+                ))}
+              </div>
             </div>
             <p
               className="pointer-events-none hidden items-center gap-1.5 px-2 text-xs font-medium whitespace-nowrap text-[var(--muted)] motion-safe:lg:flex"

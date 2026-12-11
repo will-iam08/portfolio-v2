@@ -1,9 +1,235 @@
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowUpRight } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { ArrowRight, ArrowUp, ArrowUpRight, X } from 'lucide-react'
 import { awards, experience, hobbies, profile } from '@/data/portfolio'
+import type { Project, SoundCue } from '@/types/portfolio'
+
+type AboutSectionProps = {
+  /** The projects the stack is cross-referenced against. */
+  projects: Project[]
+  onSelectProject: (project: Project) => void
+  /** Tactile cues; the page decides whether anything is audible. */
+  onSound?: (cue: SoundCue) => void
+  /** Scrolls to an element by id (the page owns the smooth scroller). */
+  onNavigate?: (id: string) => void
+}
+
+const EASE = [0.22, 1, 0.36, 1] as const
 
 /** The order the strip is meant to read in, whatever order the data lists them. */
 const HOBBY_ORDER = ['tennis', 'gym', 'hiking']
+
+/* ---------------------------------------------------------------------------
+   The proof behind each skill
+   Every skill in the stack is matched, as a whole word, against everything the portfolio says
+   about each project and role: the stack lists, the highlights, the summary. "Java" never matches
+   "JavaScript"; "PWAs" matches "PWA"; "I²C" matches "Software I²C"; "ESP32" matches "ESP32-S".
+   --------------------------------------------------------------------------- */
+
+type Source = {
+  kind: 'project' | 'experience'
+  id: string
+  title: string
+  role: string
+  period: string
+  /** Everything it says about itself, most specific first: highlights, then summary and tagline. */
+  sentences: string[]
+  stack: string[]
+  github: boolean
+  project?: Project
+}
+
+type Proof = {
+  source: Source
+  /** The sentence that says it best, or null when the skill is only listed in the stack. */
+  sentence: string | null
+  /** The stack entry that matched ("ESP32-S" for "ESP32"), if any. */
+  listed: string | null
+  viaGitHub: boolean
+}
+
+type Rule = { patterns?: string[]; viaGitHub?: boolean }
+
+/** Skills whose name is not how the work describes them. Every other skill matches its own name. */
+const RULES: Record<string, Rule> = {
+  PWAs: { patterns: ['pwas?', 'progressive web apps?'] },
+  'REST APIs': { patterns: ['rest(?:ful)?\\s+apis?'] },
+  'Node.js': { patterns: ['node\\.?js'] },
+  PostgreSQL: { patterns: ['postgres(?:ql)?'] },
+  // Git is what GitHub is built on: the work that lives in a GitHub repository was done in Git.
+  Git: { patterns: ['git(?:hub)?'], viaGitHub: true },
+  Soldering: { patterns: ['solder\\w*'] },
+}
+
+/** "I²C" and "I2C" are the same bus: compare them as one. The replacement keeps every index. */
+const normalise = (value: string) => value.replace(/²/g, '2')
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+function patternFor(skill: string) {
+  const alternatives = RULES[skill]?.patterns ?? [escapeRegExp(normalise(skill))]
+  // A skill is a whole token, not a fragment: "Java" is not "JavaScript", "C++" is not "C".
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${alternatives.join('|')})(?![\\p{L}\\p{N}])`, 'iu')
+}
+
+const firstClause = (value: string) => value.split(/\s+[—–-]\s+/)[0]
+
+function buildSources(projects: Project[]): Source[] {
+  return [
+    ...projects.map<Source>(project => ({
+      kind: 'project',
+      id: project.id,
+      title: firstClause(project.title),
+      role: project.role,
+      period: project.period,
+      sentences: [...project.highlights, project.summary, project.tagline],
+      stack: project.stack,
+      github: project.links.some(link => link.kind === 'github'),
+      project,
+    })),
+    ...experience.map<Source>(item => ({
+      kind: 'experience',
+      id: item.id,
+      title: firstClause(item.organization),
+      role: item.role,
+      period: item.period,
+      sentences: [...item.highlights, item.summary],
+      stack: item.stack,
+      github: item.links?.some(link => link.kind === 'github') ?? false,
+    })),
+  ]
+}
+
+function proofFor(skill: string, sources: Source[]): Proof[] {
+  const pattern = patternFor(skill)
+  const viaGitHubRule = RULES[skill]?.viaGitHub === true
+  return sources.flatMap(source => {
+    const sentence = source.sentences.find(text => pattern.test(normalise(text))) ?? null
+    const listed = source.stack.find(entry => pattern.test(normalise(entry))) ?? null
+    const viaGitHub = viaGitHubRule && source.github
+    return sentence || listed || viaGitHub ? [{ source, sentence, listed, viaGitHub }] : []
+  })
+}
+
+/** The sentence with the skill itself picked out in vermilion ink. */
+function Marked({ text, pattern }: { text: string; pattern: RegExp }) {
+  const nodes: ReactNode[] = []
+  let cursor = 0
+  for (const match of normalise(text).matchAll(new RegExp(pattern.source, 'giu'))) {
+    const start = match.index ?? 0
+    nodes.push(text.slice(cursor, start))
+    nodes.push(
+      <mark
+        key={start}
+        className="bg-transparent text-accent-fg underline decoration-accent/45 underline-offset-[5px]"
+      >
+        {text.slice(start, start + match[0].length)}
+      </mark>,
+    )
+    cursor = start + match[0].length
+  }
+  nodes.push(text.slice(cursor))
+  return <>{nodes}</>
+}
+
+/** The fixed nav's height in pixels, read from the same token the stylesheet uses. */
+function navHeight() {
+  const root = document.documentElement
+  const raw = getComputedStyle(root).getPropertyValue('--nav-height').trim()
+  const value = Number.parseFloat(raw)
+  if (Number.isNaN(value)) return 60
+  return raw.endsWith('rem') ? value * Number.parseFloat(getComputedStyle(root).fontSize) : value
+}
+
+/** Tracks a node's height as it changes, so a region can animate to exactly its content. */
+function useMeasuredHeight() {
+  const [height, setHeight] = useState(0)
+  const observer = useRef<ResizeObserver | null>(null)
+  const ref = useCallback((node: HTMLElement | null) => {
+    observer.current?.disconnect()
+    observer.current = null
+    if (!node) return
+    // A node that is leaving reports nothing useful: keep the last real height until the next one.
+    const read = () => {
+      const next = node.offsetHeight
+      if (next > 0) setHeight(next)
+    }
+    read()
+    observer.current = new ResizeObserver(read)
+    observer.current.observe(node)
+  }, [])
+  return { ref, height }
+}
+
+function ProofCard({ proof, pattern, onOpenProject, onViewExperience }: {
+  proof: Proof
+  pattern: RegExp
+  onOpenProject: (project: Project) => void
+  onViewExperience: (id: string) => void
+}) {
+  const { source } = proof
+  const { project } = source
+  return (
+    <li className="min-w-0 border-t border-hairline pt-4">
+      <div className="flex items-baseline justify-between gap-4 font-mono text-[11.5px] text-muted">
+        <span>{source.kind === 'project' ? 'Project' : 'Experience'}</span>
+        <span className="tabular-nums">{source.period}</span>
+      </div>
+      <h5 className="mt-3 text-balance font-serif text-[1.75rem] leading-[1.02] tracking-[-0.015em] text-ink">
+        {source.title}
+      </h5>
+      <p className="mt-1.5 text-[13px] leading-snug text-muted">{source.role}</p>
+      <p className="mt-4 max-w-[48ch] text-pretty text-[14.5px] leading-[1.65] text-ink/90">
+        {proof.sentence ? (
+          <Marked text={proof.sentence} pattern={pattern} />
+        ) : proof.listed ? (
+          <>Listed in the stack as <mark className="bg-transparent text-accent-fg underline decoration-accent/45 underline-offset-[5px]">{proof.listed}</mark>.</>
+        ) : (
+          'The code lives in a GitHub repository.'
+        )}
+      </p>
+
+      {project ? (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          data-cursor="INSPECT"
+          onClick={event => {
+            // Focus the button first, so closing the drawer hands focus back to a real control.
+            event.currentTarget.focus({ preventScroll: true })
+            onOpenProject(project)
+          }}
+          className="link-rule group/open mt-5 inline-flex items-center gap-1.5 text-[14.5px] font-medium text-ink"
+        >
+          Open case study
+          <span className="sr-only"> for {source.title}</span>
+          <ArrowRight
+            size={14}
+            strokeWidth={1.75}
+            aria-hidden="true"
+            className="text-muted transition-transform duration-300 ease-out group-hover/open:translate-x-0.5"
+          />
+        </button>
+      ) : (
+        <button
+          type="button"
+          data-cursor="OPEN"
+          onClick={() => onViewExperience(source.id)}
+          className="link-rule group/view mt-5 inline-flex items-center gap-1.5 text-[14.5px] font-medium text-ink"
+        >
+          View experience
+          <span className="sr-only"> at {source.title}</span>
+          <ArrowUp
+            size={14}
+            strokeWidth={1.75}
+            aria-hidden="true"
+            className="text-muted transition-transform duration-300 ease-out group-hover/view:-translate-y-0.5"
+          />
+        </button>
+      )}
+    </li>
+  )
+}
 
 /**
  * "Electrium Mobility — Stealth Bike" is an organisation and the thing built there. Set as one line
@@ -46,12 +272,61 @@ function Group({ id, label, children }: { id: string; label: string; children: R
   )
 }
 
-export function AboutSection() {
+export function AboutSection({ projects, onSelectProject, onSound, onNavigate }: AboutSectionProps) {
+  const [selected, setSelected] = useState<string | null>(null)
+  const regionRef = useRef<HTMLDivElement>(null)
+  const stackRef = useRef<HTMLDivElement>(null)
+  // Set when a pick opens the strip from closed: once it has finished unfolding, bring it into view.
+  const reveal = useRef(false)
+  const reduced = useReducedMotion()
+  const measure = useMeasuredHeight()
+
   const hobbyList = [...hobbies].sort((a, b) => {
     const rank = (id: string) => (HOBBY_ORDER.includes(id) ? HOBBY_ORDER.indexOf(id) : HOBBY_ORDER.length)
     return rank(a.id) - rank(b.id)
   })
   const programHasYears = /20\d\d/.test(profile.program)
+
+  const sources = useMemo(() => buildSources(projects), [projects])
+  const proof = useMemo(() => {
+    const table = new Map<string, Proof[]>()
+    for (const group of profile.skills) {
+      for (const skill of group.items) table.set(skill, proofFor(skill, sources))
+    }
+    return table
+  }, [sources])
+
+  const matches = selected ? (proof.get(selected) ?? []) : []
+  const pattern = useMemo(() => (selected ? patternFor(selected) : null), [selected])
+
+  function choose(skill: string) {
+    onSound?.('tick')
+    reveal.current = selected === null
+    setSelected(current => (current === skill ? null : skill))
+  }
+
+  const settle = useCallback(() => {
+    const region = regionRef.current
+    // The first completion of an opening strip is its empty frame; wait for the real height.
+    if (!reveal.current || !region || region.offsetHeight < 40) return
+    reveal.current = false
+
+    // The strip sits below every skill row, often a screen below the pill that opened it. Bring up
+    // its heading and first row of cards: enough to see the answer, not the whole strip, and never
+    // so far that the pill slides under the nav. Scrolling is relative, so it works under Lenis.
+    const box = region.getBoundingClientRect()
+    const wanted = box.top + Math.min(box.height, 340) + 32 - window.innerHeight
+    const pill = stackRef.current?.querySelector<HTMLElement>('button[aria-pressed="true"]')
+    const room = pill ? pill.getBoundingClientRect().top - (navHeight() + 24) : wanted
+    const distance = Math.min(wanted, room)
+    if (distance > 8) window.scrollBy({ top: distance, behavior: reduced ? 'auto' : 'smooth' })
+  }, [reduced])
+
+  function viewExperience(id: string) {
+    const target = `experience-${id}`
+    if (onNavigate) onNavigate(target)
+    else document.getElementById(target)?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
+  }
 
   return (
     <section id="about" tabIndex={-1} aria-labelledby="about-title">
@@ -64,7 +339,13 @@ export function AboutSection() {
           <Group id="about-experience" label="Experience & leadership">
             <div className="space-y-16">
               {experience.map(item => (
-                <article key={item.id} aria-labelledby={`${item.id}-title`}>
+                <article
+                  key={item.id}
+                  id={`experience-${item.id}`}
+                  tabIndex={-1}
+                  aria-labelledby={`${item.id}-title`}
+                  className="scroll-mt-24"
+                >
                   <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
                     <OrganizationTitle id={`${item.id}-title`} value={item.organization} />
                     <p className="font-mono text-[12px] tabular-nums text-muted">{item.period}</p>
@@ -135,23 +416,131 @@ export function AboutSection() {
           </Group>
 
           <Group id="about-stack" label="Technical stack">
-            <dl>
-              {profile.skills.map(group => (
-                <div
-                  key={group.label}
-                  className="grid gap-x-8 gap-y-2 border-b border-hairline py-4 sm:grid-cols-[11.5rem_minmax(0,1fr)]"
-                >
-                  <dt className="text-[13px] font-medium text-muted">{group.label}</dt>
-                  <dd>
-                    <ul role="list" className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-[13.5px] leading-[1.9] text-ink">
-                      {group.items.map(skill => (
-                        <li key={skill}>{skill}</li>
-                      ))}
-                    </ul>
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <div
+              ref={stackRef}
+              onKeyDown={event => {
+                if (event.key === 'Escape' && selected) {
+                  event.stopPropagation()
+                  setSelected(null)
+                }
+              }}
+            >
+              <dl>
+                {profile.skills.map(group => (
+                  <div
+                    key={group.label}
+                    className="grid gap-x-8 gap-y-3 border-b border-hairline py-4 sm:grid-cols-[11.5rem_minmax(0,1fr)]"
+                  >
+                    <dt className="pt-1.5 text-[13px] font-medium text-muted">{group.label}</dt>
+                    <dd>
+                      <ul role="list" className="flex flex-wrap gap-2">
+                        {group.items.map(skill => {
+                          const count = proof.get(skill)?.length ?? 0
+                          const active = selected === skill
+                          return (
+                            <li key={skill}>
+                              <button
+                                type="button"
+                                aria-pressed={active}
+                                aria-controls={active ? 'stack-proof' : undefined}
+                                data-cursor="FILTER"
+                                data-empty={count === 0}
+                                onClick={() => choose(skill)}
+                                className="skill"
+                              >
+                                {skill}
+                                {count > 0 && <span aria-hidden="true" className="skill-count">{count}</span>}
+                                <span className="sr-only">
+                                  {count === 0 ? ', not in a featured project yet' : `, ${count} ${count === 1 ? 'match' : 'matches'}`}
+                                </span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              <p className="mt-4 text-[13px] leading-relaxed text-muted">
+                Select a skill to see the project or role that shows it.
+              </p>
+
+              <AnimatePresence initial={false}>
+                {selected && pattern && (
+                  <motion.div
+                    key="proof"
+                    ref={regionRef}
+                    id="stack-proof"
+                    role="region"
+                    aria-label={`Where I used ${selected}`}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: measure.height, opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ height: { duration: 0.5, ease: EASE }, opacity: { duration: 0.28, ease: EASE } }}
+                    onAnimationComplete={settle}
+                    // Room on both sides for focus rings, which an overflow clip would otherwise shave off.
+                    className="-mx-2 mt-6 overflow-hidden px-2"
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div
+                        key={selected}
+                        ref={measure.ref}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0, transition: { duration: 0.34, ease: EASE } }}
+                        exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                        className="pt-2 pb-2"
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-t border-ink pt-5">
+                          <h4 className="font-serif text-[1.5rem] leading-none tracking-[-0.01em] text-ink italic">
+                            Where I used <span className="text-accent-fg not-italic">{selected}</span>
+                          </h4>
+                          <button
+                            type="button"
+                            data-cursor="FILTER"
+                            onClick={() => {
+                              onSound?.('tick')
+                              setSelected(null)
+                            }}
+                            className="link-rule inline-flex items-center gap-1.5 text-[13.5px] text-muted transition-colors duration-200 hover:text-ink"
+                          >
+                            Clear filter
+                            <X size={13} strokeWidth={1.75} aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        {matches.length > 0 ? (
+                          <ul role="list" className="mt-6 grid gap-x-10 gap-y-9 md:grid-cols-2">
+                            {matches.map(match => (
+                              <ProofCard
+                                key={match.source.id}
+                                proof={match}
+                                pattern={pattern}
+                                onOpenProject={onSelectProject}
+                                onViewExperience={viewExperience}
+                              />
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="mt-6 max-w-[52ch] text-pretty text-[15px] leading-relaxed text-muted">
+                            No featured project or role lists {selected} yet.
+                          </p>
+                        )}
+                      </motion.div>
+                    </AnimatePresence>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Says what a pick did. Silent until one is made. */}
+              <p role="status" className="sr-only">
+                {selected &&
+                  (matches.length > 0
+                    ? `${selected}: ${matches.length} ${matches.length === 1 ? 'match' : 'matches'}, shown below.`
+                    : `${selected}: no featured project or role lists it yet.`)}
+              </p>
+            </div>
           </Group>
 
           <Group id="about-off-the-clock" label="Off the clock">

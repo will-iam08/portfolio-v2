@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, type Variants } from 'motion/react'
-import { ArrowLeft, ArrowRight, X } from 'lucide-react'
-import type { Film } from '@/types/portfolio'
+import { ArrowLeft, ArrowRight, Check, Copy, X } from 'lucide-react'
+import type { Film, SoundCue } from '@/types/portfolio'
+
+/** A copy handler may be synchronous, or resolve `false` when the browser refused the write. */
+type CopyResult = void | boolean | Promise<void | boolean>
 
 type FilmModalProps = {
   film: Film
@@ -10,10 +13,16 @@ type FilmModalProps = {
   closing?: boolean
   onClose: () => void
   onSelectFilm: (film: Film) => void
+  /** Tactile cues; the page decides whether anything is audible. */
+  onSound?: (cue: SoundCue) => void
+  /** Copies `text` and announces `label`. The page owns the clipboard and the toast. */
+  onCopyQuote?: (text: string, label: string) => CopyResult
 }
 
 const EASE = [0.22, 1, 0.36, 1] as const
 const PRESS = { type: 'spring', stiffness: 640, damping: 32 } as const
+// Critically damped: the active frame lands without a wobble.
+const INDICATOR = { type: 'spring', stiffness: 520, damping: 44, mass: 0.8 } as const
 
 // Flipping to another film: the old one slips out against the direction of travel, the new one
 // arrives with it. Short, so a visitor can page quickly.
@@ -29,10 +38,11 @@ const paragraphs = (text: string) => text.split(/\n{2,}/).map(part => part.trim(
 /** A runtime reads as a duration ("127 min"); a placeholder such as "2026 Release" is left off. */
 const asDuration = (runtime: string) => (/^\d+\s*(min|h)/i.test(runtime.trim()) ? runtime.trim() : '')
 
-function StepButton({ film, direction, onClick }: {
+function StepButton({ film, direction, onClick, className = '' }: {
   film: Film
   direction: 'previous' | 'next'
   onClick: () => void
+  className?: string
 }) {
   const next = direction === 'next'
   return (
@@ -42,7 +52,7 @@ function StepButton({ film, direction, onClick }: {
       aria-keyshortcuts={next ? 'ArrowRight' : 'ArrowLeft'}
       className={`group/step flex min-w-0 items-center gap-3 px-5 py-3.5 transition-colors duration-200 hover:bg-white/[0.035] sm:px-7 ${
         next ? 'flex-row-reverse text-right' : 'text-left'
-      }`}
+      } ${className}`}
     >
       {next
         ? <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" className="shrink-0 text-muted transition-transform duration-300 ease-out group-hover/step:translate-x-1" />
@@ -55,7 +65,123 @@ function StepButton({ film, direction, onClick }: {
   )
 }
 
-export function FilmModal({ film, films, closing = false, onClose, onSelectFilm }: FilmModalProps) {
+/**
+ * Five frames of film between two rows of sprocket holes, one per reel. A frame is labelled by its
+ * rank (01, 02, 03, 03, 2026: the tie is two frames), names its film in a tooltip, and the lit
+ * frame is one shared element that glides from frame to frame.
+ */
+function ReelStrip({ films, index, onJump, className = '' }: {
+  films: Film[]
+  index: number
+  onJump: (position: number) => void
+  className?: string
+}) {
+  return (
+    <div role="group" aria-label="Jump to a reel" className={`reel justify-center ${className}`}>
+      {films.map((candidate, position) => {
+        const active = position === index
+        return (
+          <button
+            key={candidate.id}
+            type="button"
+            aria-current={active ? 'true' : undefined}
+            aria-label={`Reel ${position + 1} of ${films.length}: ${candidate.title}`}
+            onClick={() => onJump(position)}
+            className="reel-frame"
+          >
+            {active && (
+              <motion.span
+                layoutId="reel-lit"
+                transition={INDICATOR}
+                aria-hidden="true"
+                className="absolute inset-0 rounded-[3px] bg-[rgb(212_163_89/0.12)] shadow-[inset_0_0_0_1px_var(--brass)]"
+              />
+            )}
+            <span aria-hidden="true" className="relative">{candidate.rank}</span>
+            <span aria-hidden="true" className="tip">{candidate.title}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Director, year, runtime and format, set as one measured line with hairline dividers. */
+function Facts({ film, runtime }: { film: Film; runtime: string }) {
+  const facts = [film.director, String(film.year), runtime, film.format ?? ''].filter(Boolean)
+  return (
+    // A phone has a narrow column beside the poster: the facts stack as a spec sheet there, with no
+    // separators to strand at the end of a wrapped line. From sm up they run as one divided row.
+    <p className="mt-3 flex flex-col items-start gap-y-0.5 font-mono text-[12px] leading-relaxed text-muted sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
+      {facts.map((fact, position) => (
+        <Fragment key={`${position}-${fact}`}>
+          {position > 0 && <span aria-hidden="true" className="hidden h-3 w-px bg-current opacity-30 sm:block" />}
+          <span className={position === 0 ? undefined : 'whitespace-nowrap'}>{fact}</span>
+          {position < facts.length - 1 && <span className="sr-only">, </span>}
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
+/**
+ * Copies the pull quote with its attribution. The button flips to a check when the page confirms
+ * the copy and settles back on its own. A refused write (the page resolves `false`) never shows
+ * the check. Being inside the keyed film body, it starts fresh with every film.
+ */
+function CopyQuoteButton({ film, quote, onCopy }: {
+  film: Film
+  quote: string
+  onCopy: (text: string, label: string) => CopyResult
+}) {
+  const [copied, setCopied] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  async function copy() {
+    const result = await onCopy(`“${quote}” — William Li on ${film.title} (${film.year})`, 'Copied screening quote')
+    if (result === false) return
+    setCopied(true)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setCopied(false), 1900)
+  }
+
+  return (
+    <>
+      <motion.button
+        type="button"
+        onClick={copy}
+        whileTap={{ scale: 0.96 }}
+        transition={PRESS}
+        data-cursor="COPY"
+        data-copied={copied}
+        className="mt-5 inline-flex h-9 min-w-[8.5rem] items-center justify-center rounded-full px-3.5 font-mono text-[11.5px] text-muted shadow-[inset_0_0_0_1px_rgb(241_237_230/0.2)] transition-[color,box-shadow] duration-200 hover:text-ink hover:shadow-[inset_0_0_0_1px_rgb(241_237_230/0.42)] data-[copied=true]:text-brass data-[copied=true]:shadow-[inset_0_0_0_1px_var(--brass)]"
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={copied ? 'copied' : 'idle'}
+            initial={{ y: 7, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: -7, opacity: 0, transition: { duration: 0.1 } }}
+            transition={{ duration: 0.2, ease: EASE }}
+            className="inline-flex items-center gap-2"
+          >
+            {copied
+              ? <Check size={13} strokeWidth={2.25} aria-hidden="true" />
+              : <Copy size={13} strokeWidth={1.75} aria-hidden="true" />}
+            {copied ? 'Copied' : 'Copy quote'}
+          </motion.span>
+        </AnimatePresence>
+        <span className="sr-only"> from {film.title}</span>
+      </motion.button>
+      {/* The page behind a dialog is inert, so the page-level toast cannot be heard from here. */}
+      <span role="status" className="sr-only">{copied ? `Quote from ${film.title} copied.` : ''}</span>
+    </>
+  )
+}
+
+export function FilmModal({ film, films, closing = false, onClose, onSelectFilm, onSound, onCopyQuote }: FilmModalProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [direction, setDirection] = useState(1)
 
@@ -73,10 +199,20 @@ export function FilmModal({ film, films, closing = false, onClose, onSelectFilm 
     scrollRef.current?.scrollTo({ top: 0 })
   }, [film.id])
 
-  function flip(step: 1 | -1) {
-    if (closing || !canFlip) return
+  function show(position: number, step: 1 | -1) {
+    if (closing) return
     setDirection(step)
-    onSelectFilm(step === 1 ? next : previous)
+    onSound?.('shutter')
+    onSelectFilm(films[position])
+  }
+
+  function flip(step: 1 | -1) {
+    if (canFlip) show((index + step + films.length) % films.length, step)
+  }
+
+  // A jump keeps the sense of direction: later reels arrive from the right, earlier ones from the left.
+  function jumpTo(position: number) {
+    if (position !== index) show(position, position > index ? 1 : -1)
   }
 
   return (
@@ -165,10 +301,7 @@ export function FilmModal({ film, films, closing = false, onClose, onSelectFilm 
               >
                 {film.title}
               </h2>
-              <p className="mt-3 font-mono text-[12px] leading-relaxed text-muted">
-                {film.director}, {film.year}
-                {runtime && <>, <span className="whitespace-nowrap">{runtime}</span></>}
-              </p>
+              <Facts film={film} runtime={runtime} />
             </div>
 
             <div className="col-span-2 min-w-0 md:col-span-1 md:col-start-2">
@@ -177,6 +310,8 @@ export function FilmModal({ film, films, closing = false, onClose, onSelectFilm 
                 {quote}
                 <span aria-hidden="true" className="text-brass">”</span>
               </blockquote>
+
+              {onCopyQuote && <CopyQuoteButton film={film} quote={quote} onCopy={onCopyQuote} />}
 
               <div className="mt-8 max-w-[60ch] space-y-4 text-pretty text-[15.5px] leading-[1.78] text-ink/85">
                 {notes.map(paragraph => (
@@ -202,12 +337,28 @@ export function FilmModal({ film, films, closing = false, onClose, onSelectFilm 
       </div>
 
       {canFlip && (
-        <nav aria-label="Browse films" className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] border-t border-hairline">
-          <StepButton film={previous} direction="previous" onClick={() => flip(-1)} />
-          <p aria-hidden="true" className="grid place-items-center px-2 font-mono text-[11px] tabular-nums text-muted sm:px-4">
-            {index + 1} / {films.length}
-          </p>
-          <StepButton film={next} direction="next" onClick={() => flip(1)} />
+        <nav
+          aria-label="Browse films"
+          className="grid shrink-0 grid-cols-2 border-t border-hairline sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
+        >
+          <StepButton
+            film={previous}
+            direction="previous"
+            onClick={() => flip(-1)}
+            className="col-start-1 row-start-2 sm:row-start-1"
+          />
+          <ReelStrip
+            films={films}
+            index={index}
+            onJump={jumpTo}
+            className="col-span-2 row-start-1 border-b border-hairline sm:col-span-1 sm:col-start-2 sm:border-b-0"
+          />
+          <StepButton
+            film={next}
+            direction="next"
+            onClick={() => flip(1)}
+            className="col-start-2 row-start-2 sm:col-start-3 sm:row-start-1"
+          />
         </nav>
       )}
 

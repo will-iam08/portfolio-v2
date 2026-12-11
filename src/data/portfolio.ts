@@ -1,4 +1,4 @@
-import type { ExperienceItem, Film, HobbyActivity, ManifestoBeat, Profile, Project, ShowcaseBeat } from '../types/portfolio'
+import type { ExperienceItem, Film, HardwareSpec, HobbyActivity, ManifestoBeat, Profile, Project, ShowcaseBeat } from '../types/portfolio'
 
 export const profile: Profile = {
   name: 'William Li',
@@ -172,6 +172,8 @@ export const films: Film[] = [
     year: 1995,
     director: 'David Fincher',
     runtime: '127 min',
+    format: '2.39:1 · 35mm',
+    moodRgb: '124 142 154',
     poster: `${import.meta.env.BASE_URL}movies/se7en.jpg`,
     tags: ['Neo-Noir', 'Thriller', 'Ending'],
     pullQuote: 'Made me wonder what the killer was really pursuing — finding fun in killing, or trying to warn us.',
@@ -186,6 +188,8 @@ export const films: Film[] = [
     year: 2016,
     director: 'Damien Chazelle',
     runtime: '128 min',
+    format: '2.55:1 · CinemaScope',
+    moodRgb: '158 124 192',
     poster: `${import.meta.env.BASE_URL}movies/la-la-land.jpg`,
     tags: ['Musical', 'Cinematography', 'Romance'],
     pullQuote: 'No words — it just gave me a deeper understanding of love.',
@@ -200,6 +204,8 @@ export const films: Film[] = [
     year: 1995,
     director: 'Bryan Singer',
     runtime: '106 min',
+    format: '2.39:1 · 35mm',
+    moodRgb: '150 160 174',
     poster: `${import.meta.env.BASE_URL}movies/the-usual-suspects.jpg`,
     tags: ['Crime', 'Mystery', 'Twist'],
     pullQuote: 'Another unforgettable Kevin Spacey performance — watch all the way to the end.',
@@ -214,6 +220,8 @@ export const films: Film[] = [
     year: 2006,
     director: 'Christopher Nolan',
     runtime: '130 min',
+    format: '2.39:1 · 35mm',
+    moodRgb: '204 152 94',
     poster: `${import.meta.env.BASE_URL}movies/the-prestige.jpg`,
     tags: ['Mystery', 'Sci-Fi', 'Nonlinear'],
     pullQuote: 'The way Nolan places the pieces reminds me of Memento — he always leaves mystery for the viewer.',
@@ -228,10 +236,12 @@ export const films: Film[] = [
     year: 2026,
     director: 'Phil Lord & Christopher Miller',
     runtime: '2026 Release',
+    format: 'IMAX · 2026',
+    moodRgb: '108 158 208',
     poster: `${import.meta.env.BASE_URL}movies/project-hail-mary.jpg`,
-    tags: ['Sci-Fi', 'Engineering', '2026 Pick'],
-    pullQuote: 'Relentless engineering problem-solving, grounded real-world science, and an unforgettable friendship.',
-    thoughts: 'My favorite release of this year — not quite my Lifetime Top 3, but easily my 2026 standout. I love it for its relentless engineering problem-solving, grounded real-world science, and an unforgettable friendship forged under impossible pressure.',
+    tags: ['Sci-Fi', 'Cinematography', 'Friendship'],
+    pullQuote: 'He did his job as a scientist to save humanity, then turned back for his genuine friend — leaving behind an Earth he no longer owed anything to.',
+    thoughts: 'My favorite release of this year — not quite my Lifetime Top 3, but easily my 2026 standout. What makes it unforgettable is the beautiful cinematography and the genuinely heartfelt bond between Rocky and Ryan Gosling’s character.\n\nEven after people physically gave up on him and forced him onto the mission, he stayed determined to do his job as a scientist serving humanity. Once that duty was done, he went back to save his genuine friend and chose to leave behind an Earth he no longer owed anything to.',
   },
 ]
 
@@ -239,6 +249,39 @@ export const hobbies: HobbyActivity[] = [
   { id: 'tennis', label: 'Tennis', note: 'I’ve played varsity tennis at school since Grade 9. I love the pace and the back-and-forth of a long rally.' },
   { id: 'gym', label: 'Gym', note: 'I keep a consistent strength-training routine.' },
   { id: 'hiking', label: 'Hiking', note: 'I head for trails and hills to recharge away from screens.' },
+]
+
+export const hardwareSpecs: HardwareSpec[] = [
+  {
+    id: 'cover', label: 'Shell', shortLabel: 'Shell',
+    spec: 'Matte white 3D-printed PLA',
+    detail: 'The printed lid sits on a base with integrated pass-through strap lugs.',
+  },
+  {
+    id: 'oled', label: 'SSD1306 OLED', shortLabel: 'OLED',
+    spec: 'I²C GPIO 21/22 · Live rep count',
+    detail: 'The monochrome display shows reps on the wearable during a set.',
+  },
+  {
+    id: 'logic', label: 'ESP32-WROOM', shortLabel: 'ESP32',
+    spec: 'On-device rep detection · Bluetooth LE',
+    detail: 'The controller reads the IMU, drives the display, and sends rep events over BLE.',
+  },
+  {
+    id: 'imu', label: 'MPU6050', shortLabel: 'MPU6050',
+    spec: 'I²C GPIO 32/33 · 6-axis accel + gyro',
+    detail: 'The firmware uses motion from the forearm to check each rep’s range and timing.',
+  },
+  {
+    id: 'battery', label: 'Power', shortLabel: 'LiPo',
+    spec: 'LiPo concept · 9 V bench prototype',
+    detail: 'The team tested the prototype with a 9 V battery and a breadboard regulator.',
+  },
+  {
+    id: 'strap', label: 'Strap', shortLabel: 'Strap',
+    spec: 'Single pass-through woven forearm strap',
+    detail: 'One centered woven band feeds through the two printed lugs.',
+  },
 ]
 
 export const showcaseBeats: ShowcaseBeat[] = [

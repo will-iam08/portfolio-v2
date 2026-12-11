@@ -9,13 +9,15 @@ import {
   useSpring,
   type Variants,
 } from 'motion/react'
-import { Menu, Moon, Search, Sun, X } from 'lucide-react'
+import { Menu, Moon, Search, Sun, Volume2, VolumeX, X } from 'lucide-react'
 import type { Theme } from '@/types/portfolio'
 
 type NavbarProps = {
   theme: Theme
   shortcut: string
+  soundEnabled: boolean
   onToggleTheme: () => void
+  onToggleSound: () => void
   onOpenPalette: () => void
   onNavigate: (sectionId: string) => void
 }
@@ -97,7 +99,7 @@ function IconSwap({ id, children }: { id: string; children: ReactNode }) {
   )
 }
 
-export function Navbar({ theme, shortcut, onToggleTheme, onOpenPalette, onNavigate }: NavbarProps) {
+export function Navbar({ theme, shortcut, soundEnabled, onToggleTheme, onToggleSound, onOpenPalette, onNavigate }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(() => window.scrollY > ELEVATE_AFTER)
   const headerRef = useRef<HTMLElement>(null)
@@ -207,12 +209,33 @@ export function Navbar({ theme, shortcut, onToggleTheme, onOpenPalette, onNaviga
             <span className="sr-only">Open command palette</span>
           </motion.button>
 
+          {/* A toggle keeps one name and says its state with aria-pressed: "Tactile sound, pressed". */}
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.9 }}
+            transition={PRESS_SPRING}
+            onClick={onToggleSound}
+            aria-pressed={soundEnabled}
+            aria-label="Tactile sound"
+            aria-keyshortcuts="M"
+            title="Tactile sound (M)"
+            data-cursor="SOUND"
+            className="nav-btn w-9 px-0"
+          >
+            <IconSwap id={soundEnabled ? 'on' : 'off'}>
+              {soundEnabled
+                ? <Volume2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                : <VolumeX size={15} strokeWidth={1.75} aria-hidden="true" />}
+            </IconSwap>
+          </motion.button>
+
           <motion.button
             type="button"
             whileTap={{ scale: 0.9 }}
             transition={PRESS_SPRING}
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-keyshortcuts="T"
             className="nav-btn w-9 px-0"
           >
             <IconSwap id={theme}>

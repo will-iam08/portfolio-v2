@@ -1,17 +1,39 @@
-import { useCallback, useEffect, useRef } from 'react'
-import type { PointerEvent } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import type { CSSProperties, PointerEvent } from 'react'
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+  type MotionStyle,
+} from 'motion/react'
 import { ArrowRight } from 'lucide-react'
-import type { Film } from '@/types/portfolio'
+import type { Film, SoundCue } from '@/types/portfolio'
 
 type TheatreSectionProps = {
   films: Film[]
   onSelectFilm: (film: Film) => void
+  /** Tactile cues; the page decides whether anything is audible. */
+  onSound?: (cue: SoundCue) => void
 }
 
+type Program = 'all' | 'lifetime' | 'pick'
+type View = 'wall' | 'index'
+
 const EASE = [0.22, 1, 0.36, 1] as const
+// Critically damped: the underline lands without a wobble.
+const INDICATOR = { type: 'spring', stiffness: 520, damping: 44, mass: 0.8 } as const
 /** Degrees of lean at the poster's edge. Enough to feel physical, not enough to feel like a toy. */
 const MAX_TILT = 8
+/** The projector's own colour: warm brass, used whenever no film is under the pointer. */
+const BRASS = '212 163 89'
+/** The projector at rest. A film under the pointer lights the room to full. */
+const HOUSE_LIGHT = 0.8
+
+/** The three Index grids: rank, title, director, year, format, tag. Rows and head share them. */
+const LEDGER_COLUMNS =
+  'grid-cols-[2.75rem_minmax(0,1fr)] md:grid-cols-[3.25rem_minmax(0,1fr)_9.5rem_3.25rem_8rem] xl:grid-cols-[3.25rem_minmax(0,1fr)_9.5rem_3.25rem_8rem_5.5rem]'
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 /** Pull quotes arrive with or without their own quote marks; the page supplies the marks. */
@@ -19,6 +41,40 @@ const stripQuotes = (text: string) => text.trim().replace(/^[“”"']+|[“”"
 const paragraphs = (text: string) => text.split(/\n{2,}/).map(part => part.trim()).filter(Boolean)
 /** A runtime reads as a duration ("127 min"); a placeholder such as "2026 Release" is left off. */
 const asDuration = (runtime: string) => (/^\d+\s*(min|h)/i.test(runtime.trim()) ? runtime.trim() : '')
+/** "2.55:1 · CinemaScope" → the ratio and the medium, so the Index can stack them like a spec sheet. */
+function splitFormat(format?: string) {
+  const [ratio = '', ...rest] = (format ?? '').split(/\s+·\s+/)
+  return { ratio, medium: rest.join(' · ') }
+}
+
+type Mood = {
+  film: Film | null
+  engage: (film: Film) => void
+  release: () => void
+}
+
+/**
+ * Which film the room is lit for: the one under the pointer or the keyboard focus. Leaving is
+ * deferred a beat so crossing the gap between two posters hands the light from one to the next
+ * instead of dipping back to brass in between.
+ */
+function useMood(): Mood {
+  const [film, setFilm] = useState<Film | null>(null)
+  const pending = useRef<number | undefined>(undefined)
+
+  useEffect(() => () => window.clearTimeout(pending.current), [])
+
+  const engage = useCallback((next: Film) => {
+    window.clearTimeout(pending.current)
+    setFilm(next)
+  }, [])
+  const release = useCallback(() => {
+    window.clearTimeout(pending.current)
+    pending.current = window.setTimeout(() => setFilm(null), 140)
+  }, [])
+
+  return { film, engage, release }
+}
 
 /**
  * The poster leans toward the pointer and a diagonal gloss slides across it. Everything is written
@@ -75,11 +131,16 @@ function useTilt() {
   return { surface, frame, sheen, handlers, reduced }
 }
 
-/** The theatrical poster itself: leaning frame, gloss, and a veil that lifts like house lights. */
-function PosterImage({ film, tilt, delay }: {
+/**
+ * The theatrical poster itself: leaning frame, gloss, and a veil that lifts like house lights.
+ * The veil is the room's first reveal. Once the visitor starts driving the controls the posters
+ * simply arrive, so the lights are not dimmed again on every filter.
+ */
+function PosterImage({ film, tilt, delay, veil }: {
   film: Film
   tilt: ReturnType<typeof useTilt>
   delay: number
+  veil: boolean
 }) {
   return (
     <span ref={tilt.surface} className="poster-surface relative block">
@@ -94,7 +155,7 @@ function PosterImage({ film, tilt, delay }: {
           className="absolute inset-0 size-full object-cover"
         />
         <span ref={tilt.sheen} aria-hidden="true" className="poster-sheen" />
-        {!tilt.reduced && (
+        {!tilt.reduced && veil && (
           <motion.span
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-[#0c0b0a]"
@@ -109,13 +170,19 @@ function PosterImage({ film, tilt, delay }: {
   )
 }
 
-function FilmCard({ film, index, tied, tieStart, onSelect }: {
+type CardProps = {
   film: Film
+  onOpen: (film: Film) => void
+  onEngage: (film: Film) => void
+  onRelease: () => void
+}
+
+const FilmCard = memo(function FilmCard({ film, index, tied, tieStart, veil, onOpen, onEngage, onRelease }: CardProps & {
   index: number
   tied: boolean
   /** The first of two tied films: its rule runs on through the gutter into its partner's. */
   tieStart: boolean
-  onSelect: (film: Film) => void
+  veil: boolean
 }) {
   const tilt = useTilt()
 
@@ -123,7 +190,19 @@ function FilmCard({ film, index, tied, tieStart, onSelect }: {
     <li
       data-cursor="SCREEN"
       className="film-card relative flex flex-col"
-      {...tilt.handlers}
+      onPointerEnter={event => {
+        tilt.handlers.onPointerEnter(event)
+        if (event.pointerType !== 'touch') onEngage(film)
+      }}
+      onPointerMove={tilt.handlers.onPointerMove}
+      onPointerLeave={() => {
+        tilt.handlers.onPointerLeave()
+        onRelease()
+      }}
+      onFocus={event => {
+        if (event.target.matches(':focus-visible')) onEngage(film)
+      }}
+      onBlur={onRelease}
     >
       {/* Rank row. The numeral is brass; a tie is drawn as one rule joining two posters. */}
       <div className="flex items-end gap-3 pb-4">
@@ -137,7 +216,7 @@ function FilmCard({ film, index, tied, tieStart, onSelect }: {
         />
       </div>
 
-      <PosterImage film={film} tilt={tilt} delay={index * 0.14} />
+      <PosterImage film={film} tilt={tilt} delay={index * 0.14} veil={veil} />
 
       <p className="mt-5 font-mono text-[12px] text-muted">
         {film.director}, {film.year}
@@ -150,7 +229,7 @@ function FilmCard({ film, index, tied, tieStart, onSelect }: {
           aria-describedby={`${film.id}-hint`}
           onClick={event => {
             event.currentTarget.focus({ preventScroll: true })
-            onSelect(film)
+            onOpen(film)
           }}
           className="card-link text-left"
         >
@@ -165,16 +244,26 @@ function FilmCard({ film, index, tied, tieStart, onSelect }: {
       </p>
     </li>
   )
-}
+})
 
 /** This year's pick: wide, unhurried, and given the room to say what it means. */
-function Spotlight({ film, onSelect }: { film: Film; onSelect: (film: Film) => void }) {
+function Spotlight({ film, veil, onOpen, onEngage, onRelease }: CardProps & { veil: boolean }) {
   const tilt = useTilt()
   const take = paragraphs(film.thoughts)
   const runtime = asDuration(film.runtime)
 
   return (
-    <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-x-14">
+    <div
+      className="grid items-center gap-10 lg:grid-cols-12 lg:gap-x-14"
+      onPointerEnter={event => {
+        if (event.pointerType !== 'touch') onEngage(film)
+      }}
+      onPointerLeave={onRelease}
+      onFocus={event => {
+        if (event.target.matches(':focus-visible')) onEngage(film)
+      }}
+      onBlur={onRelease}
+    >
       <div className="lg:col-span-4">
         {/* A mouse target only: the button beside the text is the keyboard route to the same notes. */}
         <button
@@ -182,11 +271,11 @@ function Spotlight({ film, onSelect }: { film: Film; onSelect: (film: Film) => v
           tabIndex={-1}
           aria-hidden="true"
           data-cursor="SCREEN"
-          onClick={() => onSelect(film)}
+          onClick={() => onOpen(film)}
           className="block w-full max-w-[22rem]"
           {...tilt.handlers}
         >
-          <PosterImage film={film} tilt={tilt} delay={0.1} />
+          <PosterImage film={film} tilt={tilt} delay={0.1} veil={veil} />
         </button>
       </div>
 
@@ -208,7 +297,7 @@ function Spotlight({ film, onSelect }: { film: Film; onSelect: (film: Film) => v
           data-cursor="SCREEN"
           onClick={event => {
             event.currentTarget.focus({ preventScroll: true })
-            onSelect(film)
+            onOpen(film)
           }}
           className="btn btn-outline group/notes mt-9"
         >
@@ -235,57 +324,463 @@ function ActHeading({ act, title }: { act: string; title: string }) {
   )
 }
 
-export function TheatreSection({ films, onSelectFilm }: TheatreSectionProps) {
-  const lifetime = films.filter(film => film.isLifetimeTop3)
-  const spotlight = films.find(film => !film.isLifetimeTop3)
-  const rankCounts = lifetime.reduce<Record<string, number>>((counts, film) => {
-    counts[film.rank] = (counts[film.rank] ?? 0) + 1
-    return counts
-  }, {})
+/**
+ * The editorial control bar: which reels, and how to look at them. Two groups of small mono tabs
+ * between hairlines. The pressed tab carries a brass underline that glides to the next one.
+ */
+function ControlBar({ program, view, counts, onProgram, onView }: {
+  program: Program
+  view: View
+  counts: Record<Program, number>
+  onProgram: (next: Program) => void
+  onView: (next: View) => void
+}) {
+  // `short` is what a phone shows, so the three programs share one row instead of wrapping.
+  const programs = ([
+    { id: 'all', label: 'All reels', short: 'All' },
+    { id: 'lifetime', label: 'Lifetime top 3', short: 'Top 3' },
+    { id: 'pick', label: '2026 pick', short: '2026' },
+  ] as const).filter(item => item.id === 'all' || counts[item.id] > 0)
+  const views = [
+    { id: 'wall', label: 'Poster wall' },
+    { id: 'index', label: 'Screening index' },
+  ] as const
 
   return (
-    <section id="theatre" tabIndex={-1} aria-labelledby="theatre-title" className="theatre-room overflow-x-clip">
+    <div className="mt-14 flex flex-wrap items-center justify-between gap-x-10 gap-y-1 border-y border-hairline lg:mt-20">
+      <div role="group" aria-label="Program" className="flex flex-wrap items-center gap-x-7">
+        {programs.map(item => {
+          const active = program === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              data-cursor="FILTER"
+              onClick={() => onProgram(item.id)}
+              className="tab"
+            >
+              <span aria-hidden="true">
+                <span className="sm:hidden">{item.short}</span>
+                <span className="max-sm:hidden">{item.label}</span>
+              </span>
+              <span aria-hidden="true" className="tabular-nums">({counts[item.id]})</span>
+              <span className="sr-only">{item.label}, {counts[item.id]} {counts[item.id] === 1 ? 'film' : 'films'}</span>
+              {active && (
+                <motion.span
+                  layoutId="theatre-program"
+                  transition={INDICATOR}
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-1.5 h-px bg-brass"
+                />
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      <div role="group" aria-label="View" className="flex flex-wrap items-center gap-x-7">
+        {views.map(item => {
+          const active = view === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              data-cursor="FILTER"
+              onClick={() => onView(item.id)}
+              className="tab"
+            >
+              {item.label}
+              {active && (
+                <motion.span
+                  layoutId="theatre-view"
+                  transition={INDICATOR}
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-1.5 h-px bg-brass"
+                />
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** The theatrical 4-up of Act I and this year's spotlight in Act II, whichever the program shows. */
+function PosterWall({ lifetime, spotlight, program, rankCounts, veil, onOpen, onEngage, onRelease }: {
+  lifetime: Film[]
+  spotlight?: Film
+  program: Program
+  rankCounts: Record<string, number>
+  veil: boolean
+  onOpen: (film: Film) => void
+  onEngage: (film: Film) => void
+  onRelease: () => void
+}) {
+  const showLifetime = program !== 'pick' && lifetime.length > 0
+  const showSpotlight = program !== 'lifetime' && spotlight !== undefined
+
+  return (
+    <div>
+      {showLifetime && (
+        <div>
+          <ActHeading act="Act I" title="Lifetime top three" />
+          <ul
+            role="list"
+            aria-label="Lifetime top three"
+            className="mt-10 grid grid-cols-1 gap-x-6 gap-y-16 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-7"
+          >
+            {lifetime.map((film, index) => (
+              <FilmCard
+                key={film.id}
+                film={film}
+                index={index}
+                tied={rankCounts[film.rank] > 1}
+                tieStart={rankCounts[film.rank] > 1 && lifetime[index + 1]?.rank === film.rank}
+                veil={veil}
+                onOpen={onOpen}
+                onEngage={onEngage}
+                onRelease={onRelease}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {showSpotlight && (
+        <div className={showLifetime ? 'mt-24 lg:mt-36' : undefined}>
+          <ActHeading act="Act II" title="This year’s pick" />
+          <div className="mt-12 lg:mt-14">
+            <Spotlight film={spotlight} veil={veil} onOpen={onOpen} onEngage={onEngage} onRelease={onRelease} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The Screening Index: a ledger in the manner of a Criterion booklet. Rank, title, director, year,
+ * format, tag, one row per film. The row under the pointer (or the keyboard) is the one that
+ * counts: the others step back, and on a desktop the poster and my line on the film glide into the
+ * frame at the right. The frame is decoration, so it is hidden from assistive tech; every row
+ * already says everything it shows.
+ */
+function ScreeningIndex({ films, rankCounts, onOpen, onEngage, onRelease }: {
+  films: Film[]
+  rankCounts: Record<string, number>
+  onOpen: (film: Film) => void
+  onEngage: (film: Film) => void
+  onRelease: () => void
+}) {
+  const [previewId, setPreviewId] = useState(films[0]?.id)
+  const [engagedId, setEngagedId] = useState<string | null>(null)
+  const preview = films.find(film => film.id === previewId) ?? films[0]
+
+  const engage = (film: Film) => {
+    setPreviewId(film.id)
+    setEngagedId(film.id)
+    onEngage(film)
+  }
+  const release = (film: Film) => {
+    setEngagedId(current => (current === film.id ? null : current))
+    onRelease()
+  }
+
+  return (
+    <div className="grid gap-x-14 gap-y-10 lg:grid-cols-12">
+      <div className="min-w-0 lg:col-span-8">
+        <div
+          aria-hidden="true"
+          className={`hidden gap-x-5 border-b border-hairline pb-3 font-mono text-[10.5px] tracking-[0.16em] text-muted uppercase md:grid ${LEDGER_COLUMNS}`}
+        >
+          <span>Rank</span>
+          <span>Title</span>
+          <span>Director</span>
+          <span>Year</span>
+          <span>Format</span>
+          <span className="hidden text-right xl:block">Tag</span>
+        </div>
+
+        <ul role="list" aria-label="Screening index" data-engaged={engagedId !== null} className="ledger">
+          {films.map(film => {
+            const { ratio, medium } = splitFormat(film.format)
+            const tied = rankCounts[film.rank] > 1
+            return (
+              <li key={film.id}>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-label={`${film.title}, ${film.director}, ${film.year}. Opens my screening notes.`}
+                  data-cursor="SCREEN"
+                  data-active={engagedId === film.id}
+                  onClick={event => {
+                    event.currentTarget.focus({ preventScroll: true })
+                    onOpen(film)
+                  }}
+                  onPointerEnter={event => {
+                    if (event.pointerType !== 'touch') engage(film)
+                  }}
+                  onPointerLeave={() => release(film)}
+                  onFocus={event => {
+                    if (event.target.matches(':focus-visible')) engage(film)
+                  }}
+                  onBlur={() => release(film)}
+                  className={`ledger-row ${LEDGER_COLUMNS}`}
+                >
+                  <span aria-hidden="true" className="font-serif text-[1.75rem] leading-none tracking-[-0.02em] text-brass tabular-nums">
+                    {film.rank}
+                    {tied && <span className="mt-1.5 block text-[0.8125rem] leading-none tracking-normal text-muted italic">tie</span>}
+                  </span>
+                  <span aria-hidden="true" className="ledger-title min-w-0">
+                    <span className="block text-balance font-serif text-[clamp(1.5rem,1.15rem+0.9vw,2.125rem)] leading-[1.05] tracking-[-0.015em] text-ink">
+                      {film.title}
+                    </span>
+                    <span className="mt-1.5 block font-mono text-[11.5px] leading-snug text-muted md:hidden">
+                      {film.director}, {film.year}
+                      {film.format && <> · {film.format}</>}
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="hidden text-[13.5px] leading-snug text-ink/85 md:block">{film.director}</span>
+                  <span aria-hidden="true" className="hidden font-mono text-[12.5px] tabular-nums text-muted md:block">{film.year}</span>
+                  <span aria-hidden="true" className="hidden font-mono text-[11.5px] leading-snug text-muted md:block">
+                    {ratio}
+                    {medium && <span className="block">{medium}</span>}
+                  </span>
+                  <span aria-hidden="true" className="hidden text-right font-mono text-[11.5px] text-muted xl:block">
+                    {film.tags[0]}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+
+      {preview && (
+        <aside aria-hidden="true" className="hidden lg:col-span-4 lg:block">
+          <div className="lg:sticky lg:top-[calc(var(--nav-height)+2rem)]">
+            <div className="relative aspect-[2/3] w-full max-w-[18.5rem] overflow-hidden rounded-[3px] bg-[#1a1815] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1),0_34px_44px_-30px_rgb(0_0_0/0.95)]">
+              <AnimatePresence initial={false}>
+                <motion.img
+                  key={preview.id}
+                  src={preview.poster}
+                  alt=""
+                  width={900}
+                  height={1350}
+                  decoding="async"
+                  initial={{ opacity: 0, scale: 1.045 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.55, ease: EASE }}
+                  className="absolute inset-0 size-full object-cover"
+                />
+              </AnimatePresence>
+              <span className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1)]" />
+            </div>
+
+            <div className="mt-7 min-h-[9.5rem] max-w-[24rem]">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.figure
+                  key={preview.id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0, transition: { duration: 0.34, ease: EASE } }}
+                  exit={{ opacity: 0, transition: { duration: 0.1 } }}
+                  className="m-0"
+                >
+                  <blockquote className="font-serif text-[1.4rem] leading-[1.22] tracking-[-0.005em] text-ink italic">
+                    “{stripQuotes(preview.pullQuote)}”
+                  </blockquote>
+                  <figcaption className="mt-3 font-mono text-[11.5px] text-muted">William Li on {preview.title}</figcaption>
+                </motion.figure>
+              </AnimatePresence>
+            </div>
+          </div>
+        </aside>
+      )}
+    </div>
+  )
+}
+
+export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionProps) {
+  const sectionRef = useRef<HTMLElement>(null)
+  const reduced = useReducedMotion()
+  const [program, setProgram] = useState<Program>('all')
+  const [view, setView] = useState<View>('wall')
+  // Once the visitor drives the controls the house lights stay up: no re-dimming on every filter.
+  const [driven, setDriven] = useState(false)
+  const mood = useMood()
+
+  // Scroll-driven cinema curtain: the dark screening room rises from bone paper as a framed
+  // widescreen monolith, glides wide to full-bleed as you enter, warms up the overhead projector
+  // lamp inside the room, and gently frames back down as you step out into About.
+  const { scrollYProgress: enterProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start end', 'start 0.14'],
+  })
+  const { scrollYProgress: exitProgress } = useScroll({
+    target: sectionRef,
+    offset: ['end 0.96', 'end 0.14'],
+  })
+  const curtainClip = useTransform([enterProgress, exitProgress], ([enter, exit]) => {
+    const e = Math.min(1, Math.max(0, Number(enter)))
+    const x = Math.min(1, Math.max(0, Number(exit)))
+    // Smoothstep both ends so the cinema frame eases cleanly without abrupt corners.
+    const smoothEnter = e * e * (3 - 2 * e)
+    const smoothExit = x * x * (3 - 2 * x)
+    const inset = (1 - smoothEnter) * 3.2 + smoothExit * 3.2
+    const radius = (1 - smoothEnter) * 28 + smoothExit * 28
+    return `inset(0% ${inset.toFixed(2)}% 0% ${inset.toFixed(2)}% round ${radius.toFixed(1)}px)`
+  })
+  const projectorOpacity = useTransform([enterProgress, exitProgress], ([enter, exit]) => {
+    const e = Math.min(1, Math.max(0, (Number(enter) - 0.22) / 0.62))
+    const x = Math.min(1, Math.max(0, (Number(exit) - 0.15) / 0.65))
+    return e * (1 - x)
+  })
+
+  const lifetime = films.filter(film => film.isLifetimeTop3)
+  const picks = films.filter(film => !film.isLifetimeTop3)
+  const spotlight = picks[0]
+  const counts: Record<Program, number> = { all: films.length, lifetime: lifetime.length, pick: picks.length }
+  const shown = program === 'lifetime' ? lifetime : program === 'pick' ? picks : films
+  const rankCounts = lifetime.reduce<Record<string, number>>((tally, film) => {
+    tally[film.rank] = (tally[film.rank] ?? 0) + 1
+    return tally
+  }, {})
+
+  const open = useCallback((film: Film) => {
+    onSound?.('shutter')
+    onSelectFilm(film)
+  }, [onSelectFilm, onSound])
+
+  function chooseProgram(next: Program) {
+    if (next === program) return
+    onSound?.('tick')
+    setDriven(true)
+    setProgram(next)
+  }
+  function chooseView(next: View) {
+    if (next === view) return
+    onSound?.('tick')
+    setDriven(true)
+    setView(next)
+  }
+
+  const moodRgb = mood.film?.moodRgb
+  const lightKey = moodRgb ? mood.film?.id : 'brass'
+  const lightStyle = { '--theatre-mood': moodRgb ?? BRASS } as CSSProperties
+
+  return (
+    <section
+      ref={sectionRef}
+      id="theatre"
+      tabIndex={-1}
+      aria-labelledby="theatre-title"
+      className="theatre-room"
+      style={moodRgb ? ({ '--theatre-mood': moodRgb } as CSSProperties) : undefined}
+    >
+      {/* Expanding dark screening-room shell on a sibling layer so position: sticky inside stays native. */}
+      <motion.div
+        aria-hidden="true"
+        className="theatre-backdrop"
+        style={reduced ? undefined : { clipPath: curtainClip }}
+      />
+
+      {/* The projector, pinned under the nav. Warms up softly once the screening room opens. */}
+      <div className="theatre-sky" aria-hidden="true">
+        <motion.div
+          className="theatre-sky__veil"
+          style={reduced ? undefined : { opacity: projectorOpacity }}
+        >
+          <AnimatePresence initial={false}>
+            <motion.span
+              key={lightKey}
+              className="theatre-light"
+              style={lightStyle as MotionStyle}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: moodRgb ? 1 : HOUSE_LIGHT }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.9, ease: 'easeOut' }}
+            />
+          </AnimatePresence>
+        </motion.div>
+      </div>
+
       <div className="mx-auto max-w-[84rem] px-5 pt-28 pb-28 sm:px-8 lg:px-12 lg:pt-40 lg:pb-40">
-        <header className="mx-auto max-w-4xl text-center">
-          <p className="font-mono text-[11px] tracking-[0.18em] text-brass uppercase">The Theatre · Personal Archive</p>
+        <motion.header
+          className="mx-auto max-w-4xl text-center"
+          initial={reduced ? undefined : { opacity: 0, y: 24 }}
+          whileInView={reduced ? undefined : { opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.35 }}
+          transition={{ duration: 0.9, ease: EASE }}
+        >
+          <div className="mx-auto flex max-w-md items-center justify-center gap-4">
+            <motion.span
+              aria-hidden="true"
+              className="h-px flex-1 origin-right bg-gradient-to-l from-brass/55 to-transparent"
+              initial={reduced ? undefined : { scaleX: 0 }}
+              whileInView={reduced ? undefined : { scaleX: 1 }}
+              viewport={{ once: true, amount: 0.4 }}
+              transition={{ duration: 0.95, ease: EASE, delay: 0.1 }}
+            />
+            <p className="shrink-0 font-mono text-[11px] tracking-[0.18em] text-brass uppercase">The Theatre · Personal Archive</p>
+            <motion.span
+              aria-hidden="true"
+              className="h-px flex-1 origin-left bg-gradient-to-r from-brass/55 to-transparent"
+              initial={reduced ? undefined : { scaleX: 0 }}
+              whileInView={reduced ? undefined : { scaleX: 1 }}
+              viewport={{ once: true, amount: 0.4 }}
+              transition={{ duration: 0.95, ease: EASE, delay: 0.1 }}
+            />
+          </div>
           <h2 id="theatre-title" className="mt-7 text-balance font-serif text-display tracking-[-0.03em] text-ink">
             Films that stayed with me.
           </h2>
           <p className="mx-auto mt-7 max-w-[46ch] text-balance text-base leading-relaxed text-muted">
             My lifetime top three — and this year’s standout. Click any poster for my notes.
           </p>
-        </header>
+        </motion.header>
 
-        {lifetime.length > 0 && (
-          <div className="mt-20 lg:mt-28">
-            <ActHeading act="Act I" title="Lifetime top three" />
-            <ul
-              role="list"
-              aria-label="Lifetime top three"
-              className="mt-10 grid grid-cols-1 gap-x-6 gap-y-16 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-7"
+        <ControlBar program={program} view={view} counts={counts} onProgram={chooseProgram} onView={chooseView} />
+
+        <div className="mt-14 lg:mt-20">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`${view}-${program}`}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: 0.42, ease: EASE } }}
+              exit={{ opacity: 0, y: -6, transition: { duration: 0.16, ease: EASE } }}
             >
-              {lifetime.map((film, index) => (
-                <FilmCard
-                  key={film.id}
-                  film={film}
-                  index={index}
-                  tied={rankCounts[film.rank] > 1}
-                  tieStart={rankCounts[film.rank] > 1 && lifetime[index + 1]?.rank === film.rank}
-                  onSelect={onSelectFilm}
+              {view === 'wall' ? (
+                <PosterWall
+                  lifetime={lifetime}
+                  spotlight={spotlight}
+                  program={program}
+                  rankCounts={rankCounts}
+                  veil={!driven}
+                  onOpen={open}
+                  onEngage={mood.engage}
+                  onRelease={mood.release}
                 />
-              ))}
-            </ul>
-          </div>
-        )}
+              ) : (
+                <ScreeningIndex
+                  films={shown}
+                  rankCounts={rankCounts}
+                  onOpen={open}
+                  onEngage={mood.engage}
+                  onRelease={mood.release}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
 
-        {spotlight && (
-          <div className="mt-24 lg:mt-36">
-            <ActHeading act="Act II" title="This year’s pick" />
-            <div className="mt-12 lg:mt-14">
-              <Spotlight film={spotlight} onSelect={onSelectFilm} />
-            </div>
-          </div>
-        )}
+        {/* Says what the controls did. Silent until they are used. */}
+        <p role="status" className="sr-only">
+          {driven && `Showing ${shown.length} ${shown.length === 1 ? 'film' : 'films'} as a ${view === 'wall' ? 'poster wall' : 'screening index'}.`}
+        </p>
       </div>
     </section>
   )

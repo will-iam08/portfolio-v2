@@ -44,10 +44,12 @@ export type Project = {
 
 export type ExperienceItem = {
   id: string
+  category?: 'engineering' | 'leadership'
   organization: string
   role: string
   period: string
   location: string
+  metric?: string
   summary: string
   highlights: string[]
   stack: string[]

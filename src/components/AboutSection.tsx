@@ -328,6 +328,9 @@ export function AboutSection({ projects, onSelectProject, onSound, onNavigate }:
     else document.getElementById(target)?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
   }
 
+  const engineeringRoles = experience.filter(item => item.category !== 'leadership')
+  const leadershipRoles = experience.filter(item => item.category === 'leadership')
+
   return (
     <section id="about" tabIndex={-1} aria-labelledby="about-title">
       <div className="mx-auto max-w-[84rem] px-5 pt-24 pb-24 sm:px-8 lg:px-12 lg:pt-36 lg:pb-36">
@@ -336,9 +339,9 @@ export function AboutSection({ projects, onSelectProject, onSound, onNavigate }:
         </h2>
 
         <div className="mt-14 space-y-16 lg:mt-20 lg:space-y-24">
-          <Group id="about-experience" label="Experience & leadership">
+          <Group id="about-experience" label="Engineering experience">
             <div className="space-y-16">
-              {experience.map(item => (
+              {engineeringRoles.map(item => (
                 <article
                   key={item.id}
                   id={`experience-${item.id}`}
@@ -350,10 +353,12 @@ export function AboutSection({ projects, onSelectProject, onSound, onNavigate }:
                     <OrganizationTitle id={`${item.id}-title`} value={item.organization} />
                     <p className="font-mono text-[12px] tabular-nums text-muted">{item.period}</p>
                   </div>
-                  <p className="mt-4 text-[15px] font-medium text-ink">{item.role}</p>
-                  {item.location && <p className="mt-0.5 text-[13px] text-muted">{item.location}</p>}
+                  <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                    <p className="text-[15px] font-medium text-ink">{item.role}</p>
+                    {item.location && <p className="text-[13px] text-muted">{item.location}</p>}
+                  </div>
 
-                  <p className="mt-7 max-w-[62ch] text-pretty text-base leading-[1.75] text-ink/90">{item.summary}</p>
+                  <p className="mt-6 max-w-[62ch] text-pretty text-base leading-[1.75] text-ink/90">{item.summary}</p>
 
                   {item.highlights.length > 0 && (
                     <ul role="list" className="mt-8 divide-y divide-hairline border-y border-hairline">
@@ -367,10 +372,12 @@ export function AboutSection({ projects, onSelectProject, onSound, onNavigate }:
                     </ul>
                   )}
 
-                  <p className="mt-6 max-w-[60ch] font-mono text-[12.5px] leading-[1.9] text-muted">
-                    <span className="sr-only">Stack: </span>
-                    {item.stack.join(', ')}
-                  </p>
+                  {item.stack.length > 0 && (
+                    <p className="mt-6 max-w-[60ch] font-mono text-[12.5px] leading-[1.9] text-muted">
+                      <span className="sr-only">Stack: </span>
+                      {item.stack.join(', ')}
+                    </p>
+                  )}
 
                   {item.links && item.links.length > 0 && (
                     <ul role="list" className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-[15px] font-medium text-ink">
@@ -395,6 +402,46 @@ export function AboutSection({ projects, onSelectProject, onSound, onNavigate }:
               ))}
             </div>
           </Group>
+
+          {leadershipRoles.length > 0 && (
+            <Group id="about-leadership" label="Leadership & teaching">
+              <div className="grid gap-x-10 gap-y-12 md:grid-cols-2">
+                {leadershipRoles.map(item => (
+                  <article
+                    key={item.id}
+                    id={`experience-${item.id}`}
+                    tabIndex={-1}
+                    aria-labelledby={`${item.id}-title`}
+                    className="flex min-w-0 flex-col border-t border-hairline pt-5 scroll-mt-24"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-mono text-[11.5px] text-muted">
+                      <span className="tabular-nums">{item.period}</span>
+                      {item.metric && <span className="font-medium text-sage">{item.metric}</span>}
+                    </div>
+                    <h4
+                      id={`${item.id}-title`}
+                      className="mt-3 text-balance font-serif text-[clamp(1.625rem,1.25rem+1.2vw,2.25rem)] leading-[1.04] tracking-[-0.02em] text-ink"
+                    >
+                      {item.organization}
+                    </h4>
+                    <p className="mt-2 text-[14.5px] font-medium text-ink">{item.role}</p>
+                    {item.location && <p className="mt-0.5 text-[12.5px] text-muted">{item.location}</p>}
+
+                    {item.highlights.length > 0 && (
+                      <ul role="list" className="mt-5 space-y-3 border-t border-hairline pt-4">
+                        {item.highlights.map(highlight => (
+                          <li key={highlight} className="flex gap-3">
+                            <span aria-hidden="true" className="mt-[0.76em] h-px w-3 shrink-0 bg-accent" />
+                            <span className="text-pretty text-[14px] leading-[1.65] text-ink/90">{highlight}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </Group>
+          )}
 
           <Group id="about-education" label="Education & honors">
             <div className="grid gap-10 md:grid-cols-2 md:gap-12">

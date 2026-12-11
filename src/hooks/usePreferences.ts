@@ -1,55 +1,33 @@
-import { useEffect, useState } from 'react'
-import type { Locale, Theme } from '../types/portfolio'
+import { useCallback, useLayoutEffect, useState } from 'react'
+import type { Theme } from '../types/portfolio'
 
 const themeKey = 'portfolio-v2-theme'
-const localeKey = 'portfolio-v2-locale'
+const themeColors: Record<Theme, string> = { light: '#f4f1ea', dark: '#0e0e0d' }
 
-function readPreference(key: string) {
-  try {
-    return window.localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-function savePreference(key: string, value: string) {
-  try {
-    window.localStorage.setItem(key, value)
-  } catch {
-    // The page can still apply preferences when storage is disabled.
-  }
-}
-
-export function usePreferences() {
+export function usePreferences(): { theme: Theme; toggleTheme: () => void; setTheme: (t: Theme) => void } {
   const [theme, setTheme] = useState<Theme>(() => {
-    const saved = readPreference(themeKey)
-    if (saved === 'light' || saved === 'dark') return saved
-    if (typeof window === 'undefined') return 'light'
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    try {
+      return window.localStorage.getItem(themeKey) === 'dark' ? 'dark' : 'light'
+    } catch {
+      return 'light'
+    }
   })
-  const [locale, setLocale] = useState<Locale>(() => readPreference(localeKey) === 'zh' ? 'zh' : 'en')
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement
     root.classList.toggle('dark', theme === 'dark')
-    const themeColor = document.querySelector('meta[name="theme-color"]')
-    themeColor?.setAttribute('content', getComputedStyle(root).getPropertyValue('--paper').trim())
-    savePreference(themeKey, theme)
+    root.dataset.theme = theme
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', themeColors[theme])
+    try {
+      window.localStorage.setItem(themeKey, theme)
+    } catch {
+      // The theme still applies when storage is disabled.
+    }
   }, [theme])
 
-  useEffect(() => {
-    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en'
-    document.title = locale === 'zh' ? 'William Li · 计算机工程' : 'William Li · Computer Engineering'
-    savePreference(localeKey, locale)
-  }, [locale])
-
-  function toggleTheme() {
+  const toggleTheme = useCallback(() => {
     setTheme(current => current === 'dark' ? 'light' : 'dark')
-  }
+  }, [])
 
-  function toggleLocale() {
-    setLocale(current => current === 'en' ? 'zh' : 'en')
-  }
-
-  return { theme, toggleTheme, setTheme, locale, toggleLocale, setLocale }
+  return { theme, toggleTheme, setTheme }
 }

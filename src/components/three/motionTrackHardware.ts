@@ -92,21 +92,21 @@ function grain(own: OwnResource, brushed = false) {
 
 function weave(own: OwnResource) {
   const map = paintTexture(own, 128, 128, ctx => {
-    ctx.fillStyle = '#30373d'
+    ctx.fillStyle = '#332e29'
     ctx.fillRect(0, 0, 128, 128)
     for (let y = 0; y < 128; y += 4) {
       for (let x = 0; x < 128; x += 4) {
         const over = (x + y) % 8 === 0
-        ctx.fillStyle = over ? '#596069' : '#3e474f'
+        ctx.fillStyle = over ? '#61594f' : '#494138'
         ctx.fillRect(x, y, over ? 3 : 4, over ? 4 : 3)
-        ctx.fillStyle = over ? '#737b83' : '#515c65'
+        ctx.fillStyle = over ? '#7d7164' : '#5c5146'
         ctx.fillRect(x, y, over ? 1 : 4, 1)
       }
     }
     for (const y of [7, 119]) {
-      ctx.fillStyle = '#1d2429'
+      ctx.fillStyle = '#27221e'
       ctx.fillRect(0, y - 1, 128, 6)
-      ctx.fillStyle = '#7c8387'
+      ctx.fillStyle = '#887a6d'
       for (let x = 2; x < 128; x += 16) ctx.fillRect(x, y, 10, 2)
     }
   })
@@ -153,37 +153,37 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   const matte = (color: number, roughness = 0.76, metalness = 0.02) =>
     own(new THREE.MeshStandardMaterial({ color, roughness, metalness }))
 
-  const polymer = matte(0x737d80, 0.61, 0.08)
+  const polymer = matte(0x756f65, 0.61, 0.08)
   polymer.bumpMap = grain(own)
   polymer.bumpScale = 0.007
-  const bevel = matte(0x637278, 0.36, 0.28)
+  const bevel = matte(0x655d54, 0.36, 0.28)
   bevel.bumpMap = polymer.bumpMap
   bevel.bumpScale = polymer.bumpScale
-  const tray = matte(0x3a464e, 0.64, 0.1)
-  const seam = matte(0x192126, 0.88)
+  const tray = matte(0x433b32, 0.64, 0.1)
+  const seam = matte(0x231d18, 0.88)
   const glass = own(new THREE.MeshPhysicalMaterial({
-    color: 0x0c171e, roughness: 0.24, metalness: 0.22, clearcoat: 0.85, clearcoatRoughness: 0.13,
+    color: 0x17120e, roughness: 0.24, metalness: 0.22, clearcoat: 0.85, clearcoatRoughness: 0.13,
   }))
-  const steel = matte(0xaab6bb, 0.28, 0.86)
+  const steel = matte(0xbbb1a0, 0.28, 0.86)
   steel.roughnessMap = grain(own, true)
   steel.bumpMap = steel.roughnessMap
   steel.bumpScale = 0.003
-  const solder = matte(0xb8c2c7, 0.38, 0.57)
+  const solder = matte(0xc8bfaf, 0.38, 0.57)
   const gold = matte(0xc8984f, 0.31, 0.75)
   const pcbEdge = matte(0x716650)
-  const board = matte(0x174e49, 0.68)
-  const blue = matte(0x136390, 0.62)
-  const chip = matte(0x171c21, 0.8)
+  const board = matte(0x4d5140, 0.68)
+  const breakout = matte(0x775345, 0.62)
+  const chip = matte(0x211c18, 0.8)
   const ceramic = matte(0x9f8466, 0.7)
-  const pouch = matte(0xc0c7c8, 0.37, 0.54)
+  const pouch = matte(0xc8c1b5, 0.37, 0.54)
   pouch.bumpMap = steel.bumpMap
   pouch.bumpScale = 0.004
   const tape = matte(0x9b5c2c, 0.54)
-  const fabric = matte(0x8f959a, 0.97)
+  const fabric = matte(0x999185, 0.97)
   fabric.map = weave(own)
   fabric.bumpMap = fabric.map
   fabric.bumpScale = 0.012
-  const led = own(new THREE.MeshStandardMaterial({ color: 0x81f6dd, emissive: 0x43c8ba, emissiveIntensity: 0.7 }))
+  const led = own(new THREE.MeshStandardMaterial({ color: 0xffcf94, emissive: 0xd38d52, emissiveIntensity: 0.7 }))
 
   const base = new THREE.Group()
   const cover = new THREE.Group()
@@ -285,7 +285,7 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   mesh(cover, new THREE.CylinderGeometry(0.147, 0.163, 0.054, 32), seam, [0.40, 0.598, 0.75])
   mesh(cover, new THREE.CylinderGeometry(0.120, 0.129, 0.053, 32), bevel, [0.40, 0.637, 0.75])
 
-  molding(oled, blue, rounded(0, -0.58, 1.18, 1.46, 0.062), 0.487, 0.041, 0.012)
+  molding(oled, breakout, rounded(0, -0.58, 1.18, 1.46, 0.062), 0.487, 0.041, 0.012)
   molding(oled, steel, rounded(0, -0.58, 1.025, 1.293, 0.049), 0.536, 0.058, 0.020)
   molding(oled, glass, rounded(0, -0.58, 0.944, 1.224, 0.033), 0.591, 0.029, 0.010)
   mesh(oled, new THREE.PlaneGeometry(0.85, 1.112).rotateX(-Math.PI / 2),
@@ -316,11 +316,11 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
         ctx.fill()
       }
     }
-    ctx.strokeStyle = '#b4d9cc'
+    ctx.strokeStyle = '#c6b895'
     ctx.lineWidth = 1.4
     ctx.strokeRect(97, 35, 254, 367)
     ctx.strokeRect(114, 523, 215, 71)
-    ctx.fillStyle = '#d3e6da'
+    ctx.fillStyle = '#e3dac4'
     ctx.font = '17px monospace'
     ctx.fillText('SDA 32   SCL 33', 116, 510)
     ctx.fillText('SDA 21   SCL 22', 116, 646)
@@ -335,14 +335,14 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   molding(logic, board, rounded(boardX, -0.49, 0.90, 1.22, 0.045), 0.362, 0.028, 0.005)
   molding(logic, steel, rounded(boardX, -0.33, 0.78, 0.82, 0.042), 0.388, 0.063, 0.019)
   const shieldMark = paintTexture(own, 256, 256, ctx => {
-    ctx.fillStyle = '#36464b'
+    ctx.fillStyle = '#443d32'
     ctx.font = 'bold 37px monospace'
     ctx.fillText('ESP32', 23, 62)
     ctx.font = '24px monospace'
     ctx.fillText('WROOM-32', 24, 99)
     ctx.font = '17px monospace'
     ctx.fillText('2.4 GHz', 24, 147)
-    ctx.strokeStyle = '#506066'
+    ctx.strokeStyle = '#665b4e'
     ctx.lineWidth = 2
     ctx.strokeRect(17, 16, 222, 224)
     for (let i = 0; i < 6; i++) ctx.fillRect(24 + i * 8, 211, i % 2 ? 4 : 2, 14)
@@ -393,9 +393,9 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   block(logic, led, [0.078, 0.036, 0.055], [0.112, 0.39, 0.56])
   const ledGlow = paintTexture(own, 64, 64, ctx => {
     const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-    glow.addColorStop(0, '#d7fff5')
-    glow.addColorStop(0.27, '#70ffe39e')
-    glow.addColorStop(1, '#70ffe300')
+    glow.addColorStop(0, '#ffe5c2')
+    glow.addColorStop(0.27, '#f7b46b7a')
+    glow.addColorStop(1, '#f7b46b00')
     ctx.fillStyle = glow
     ctx.fillRect(0, 0, 64, 64)
   })
@@ -424,10 +424,10 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   const imuZ = -0.16
   const sensorBoard = rounded(imuX, imuZ, 0.665, 0.80, 0.049)
   for (const z of [imuZ - 0.283, imuZ + 0.283]) sensorBoard.holes.push(hole(imuX + 0.225, z, 0.04))
-  molding(imu, blue, sensorBoard, 0.277, 0.041, 0.008)
+  molding(imu, breakout, sensorBoard, 0.277, 0.041, 0.008)
   molding(imu, chip, rounded(imuX - 0.048, imuZ - 0.04, 0.226, 0.224, 0.026), 0.323, 0.039, 0.007)
   const imuArt = paintTexture(own, 240, 288, ctx => {
-    ctx.fillStyle = '#d6eefd'
+    ctx.fillStyle = '#efdfc9'
     ctx.font = 'bold 25px monospace'
     ctx.fillText('MPU6050', 17, 39)
     ctx.font = '16px monospace'
@@ -435,7 +435,7 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
     ctx.fillText('X', 181, 186)
     ctx.fillText('Y', 141, 151)
     ctx.fillText('⊙Z', 188, 152)
-    ctx.strokeStyle = '#e5f3fc'
+    ctx.strokeStyle = '#f3e6d4'
     ctx.lineWidth = 3
     ctx.beginPath()
     ctx.moveTo(145, 189)
@@ -451,7 +451,7 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
     ctx.stroke()
     ctx.font = '12px monospace'
     ctx.fillText('VCC  GND  SCL  SDA', 21, 240)
-    ctx.strokeStyle = '#78bfd8'
+    ctx.strokeStyle = '#c79b73'
     ctx.lineWidth = 2
     for (let i = 0; i < 4; i++) {
       ctx.beginPath()
@@ -473,15 +473,15 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   molding(battery, pouch, rounded(powerX, 0.13, 1.075, 1.72, 0.15), 0.115, 0.096, 0.039)
   molding(battery, tape, rounded(powerX, -0.679, 1.095, 0.211, 0.06), 0.107, 0.115, 0.018)
   const batteryMark = paintTexture(own, 256, 416, ctx => {
-    ctx.fillStyle = '#eceeec'
+    ctx.fillStyle = '#eee8df'
     ctx.fillRect(0, 0, 256, 416)
-    ctx.fillStyle = '#32414a'
+    ctx.fillStyle = '#42372e'
     ctx.font = 'bold 34px monospace'
     ctx.fillText('LiPo', 24, 76)
     ctx.font = '24px monospace'
     ctx.fillText('3.7 V', 24, 124)
     ctx.lineWidth = 2
-    ctx.strokeStyle = '#32414a'
+    ctx.strokeStyle = '#42372e'
     ctx.strokeRect(24, 159, 207, 2)
     ctx.font = 'bold 31px monospace'
     ctx.fillText('+    −', 24, 225)
@@ -491,7 +491,7 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   })
   graphic(battery, [0.49, 0.78], [powerX, 0.239, 0.22], batteryMark)
   const connectorX = 0.53
-  molding(battery, matte(0xd2d6cc), rounded(connectorX, -1.21, 0.254, 0.173, 0.025), 0.122, 0.082, 0.012)
+  molding(battery, matte(0xd8cfc2), rounded(connectorX, -1.21, 0.254, 0.173, 0.025), 0.122, 0.082, 0.012)
   blocks(battery, seam, [0.041, 0.036, 0.023], [[0.477, 0.165, -1.302], [0.575, 0.165, -1.302]])
   cable(battery, matte(0xb83a2f, 0.53), [
     [0.055, 0.17, -0.746], [0.11, 0.19, -0.94], [0.29, 0.15, -1.01], [0.477, 0.158, -1.15],

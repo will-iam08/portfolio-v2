@@ -2,24 +2,37 @@ import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { flushSync } from 'react-dom'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { Check, TriangleAlert } from 'lucide-react'
-import { profile, projects } from '@/data/portfolio'
+import { films, profile, projects } from '@/data/portfolio'
 import { usePreferences } from '@/hooks/usePreferences'
 import { useSmoothScroll } from '@/hooks/useSmoothScroll'
+import { CustomCursor } from '@/components/CustomCursor'
 import { Navbar } from '@/components/Navbar'
 import { Hero } from '@/components/Hero'
+import { ScrollManifesto } from '@/components/ScrollManifesto'
 import { ProjectsSection } from '@/components/ProjectsSection'
 import { ProjectDrawer } from '@/components/ProjectDrawer'
+import { TheatreSection } from '@/components/TheatreSection'
+import { FilmModal } from '@/components/FilmModal'
 import { AboutSection } from '@/components/AboutSection'
 import { ContactFooter } from '@/components/ContactFooter'
 import { CommandPalette } from '@/components/CommandPalette'
 import { Modal } from '@/components/Modal'
-import type { Project } from '@/types/portfolio'
+import type { Film, Project } from '@/types/portfolio'
 
-type Overlay = { kind: 'palette' } | { kind: 'drawer'; project: Project }
+type Overlay =
+  | { kind: 'drawer'; project: Project }
+  | { kind: 'palette' }
+  | { kind: 'ticket'; film: Film }
 
 const EASE = [0.22, 1, 0.36, 1] as const
 const motionTrack = projects.find(project => project.id === 'motion-track')
 const shortcut = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? '⌘K' : 'Ctrl+K'
+
+const modalTitleId: Record<Overlay['kind'], string> = {
+  drawer: 'project-drawer-title',
+  palette: 'command-palette-title',
+  ticket: 'film-modal-title',
+}
 
 // The full-screen 3D chapter is the heaviest thing below the fold. It loads as its own chunk,
 // is fetched shortly after first paint, and is usually ready long before anyone scrolls to it.
@@ -56,20 +69,20 @@ async function copyEmail(address: string) {
  * below never lurches. It keeps the section id, so nav links and #showcase links land correctly
  * even before the real chapter exists.
  */
-function ShowcaseSkeleton({ zh }: { zh: boolean }) {
+function ShowcaseSkeleton() {
   return (
     <section
       id="showcase"
       tabIndex={-1}
       aria-busy="true"
-      aria-label={zh ? 'MotionTrack 三维展示' : 'MotionTrack 3D showcase'}
+      aria-label="MotionTrack 3D showcase"
       className="stage-skeleton relative isolate flex min-h-[100dvh] w-full items-center justify-center overflow-hidden"
     >
       <div aria-hidden="true" className="stage-skeleton__sheen absolute inset-0" />
-      <div role="status" className="glass relative inline-flex items-center gap-3 rounded-full px-5 py-2.5 text-[13px] font-medium text-muted">
-        <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-accent" />
-        {zh ? '正在加载三维展示…' : 'Loading 3D showcase…'}
-      </div>
+      <p role="status" className="relative inline-flex items-center gap-3 font-serif text-xl text-muted italic">
+        <span aria-hidden="true" className="size-1.5 animate-pulse rounded-full bg-accent" />
+        Loading the 3D showcase…
+      </p>
     </section>
   )
 }
@@ -81,7 +94,7 @@ function ReadyProbe({ onReady }: { onReady: () => void }) {
 }
 
 export default function App() {
-  const { theme, toggleTheme, locale, toggleLocale } = usePreferences()
+  const { theme, toggleTheme } = usePreferences()
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [overlayClosing, setOverlayClosing] = useState(false)
   const overlayRef = useRef<Overlay | null>(overlay)
@@ -171,6 +184,12 @@ export default function App() {
     setOverlayClosing(false)
     setOverlay({ kind: 'drawer', project })
   }, [])
+  // The ticket keeps its dialog when you flip films: the overlay kind is unchanged, so only the
+  // film swaps and the Modal is never remounted.
+  const selectFilm = useCallback((film: Film) => {
+    setOverlayClosing(false)
+    setOverlay({ kind: 'ticket', film })
+  }, [])
   const openPalette = useCallback(() => {
     setOverlayClosing(false)
     setOverlay({ kind: 'palette' })
@@ -190,75 +209,85 @@ export default function App() {
     if (motionTrack) selectProject(motionTrack)
   }, [selectProject])
 
-  const zh = locale === 'zh'
   const copied = copyStatus?.kind === 'copied'
   const copiedEmail = copied ? copyStatus.address : null
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-paper text-ink">
+        <CustomCursor paused={overlayActive} />
+
         <a
           href="#main-content"
-          className="skip-link glass fixed top-3 left-4 z-50 rounded-full px-5 py-2.5 text-sm font-medium text-ink"
+          className="skip-link fixed top-3 left-4 z-50 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-paper"
           onClick={event => {
             event.preventDefault()
             navigate('main-content')
           }}
         >
-          {zh ? '跳到主要内容' : 'Skip to main content'}
+          Skip to main content
         </a>
         <Navbar
           theme={theme}
-          locale={locale}
           shortcut={shortcut}
           onToggleTheme={switchTheme}
-          onToggleLocale={toggleLocale}
           onOpenPalette={openPalette}
           onNavigate={navigate}
         />
 
         <main id="main-content" tabIndex={-1}>
-          <Hero theme={theme} locale={locale} copied={copiedEmail === profile.email} onCopyEmail={() => handleCopyEmail(profile.email)} paused={overlayActive} />
-          <Suspense fallback={<ShowcaseSkeleton zh={zh} />}>
-            <MotionTrackShowcase theme={theme} locale={locale} scrollTo={scrollTo} onOpenCaseStudy={openCaseStudy} paused={overlayActive} />
+          <Hero
+            copied={copiedEmail === profile.email}
+            onCopyEmail={() => handleCopyEmail(profile.email)}
+            onScrollDown={() => navigate('intro')}
+          />
+          <ScrollManifesto theme={theme} scrollTo={scrollTo} />
+          <Suspense fallback={<ShowcaseSkeleton />}>
+            <MotionTrackShowcase theme={theme} scrollTo={scrollTo} onOpenCaseStudy={openCaseStudy} paused={overlayActive} />
             <ReadyProbe onReady={realignAfterShowcase} />
           </Suspense>
-          <ProjectsSection
-            locale={locale}
-            projects={projects}
-            onSelectProject={selectProject}
-            paused={overlay !== null}
-          />
-          <AboutSection locale={locale} />
+          <ProjectsSection projects={projects} onSelectProject={selectProject} paused={overlay !== null} />
+          <TheatreSection films={films} onSelectFilm={selectFilm} />
+          <AboutSection />
         </main>
 
-        <ContactFooter locale={locale} shortcut={shortcut} copiedEmail={copiedEmail} onCopyEmail={handleCopyEmail} />
+        <ContactFooter shortcut={shortcut} copiedEmail={copiedEmail} onCopyEmail={handleCopyEmail} />
 
         {overlay && (
           <Modal
             key={overlay.kind}
             kind={overlay.kind}
-            titleId={overlay.kind === 'drawer' ? 'project-drawer-title' : 'command-palette-title'}
+            titleId={modalTitleId[overlay.kind]}
             closing={overlayClosing}
             onClose={requestCloseOverlay}
             onExited={finishCloseOverlay}
           >
-            {overlay.kind === 'drawer' ? (
-              <ProjectDrawer project={overlay.project} locale={locale} closing={overlayClosing} onClose={requestCloseOverlay} />
-            ) : (
+            {overlay.kind === 'drawer' && (
+              <ProjectDrawer project={overlay.project} closing={overlayClosing} onClose={requestCloseOverlay} />
+            )}
+            {overlay.kind === 'ticket' && (
+              <FilmModal
+                film={overlay.film}
+                films={films}
+                closing={overlayClosing}
+                onClose={requestCloseOverlay}
+                onSelectFilm={selectFilm}
+              />
+            )}
+            {overlay.kind === 'palette' && (
               <CommandPalette
                 closing={overlayClosing}
                 onClose={requestCloseOverlay}
-                locale={locale}
                 theme={theme}
                 projects={projects}
+                films={films}
                 onSelectProject={selectProject}
+                onSelectFilm={selectFilm}
                 onNavigate={id => {
                   flushSync(closeOverlayImmediate)
                   navigate(id)
                 }}
                 onToggleTheme={switchTheme}
-                onToggleLocale={toggleLocale}
                 onCopyEmail={handleCopyEmail}
               />
             )}
@@ -266,7 +295,7 @@ export default function App() {
         )}
 
         {/* Persistent live region: announced once, and the message text exists in exactly one place.
-            The confirmation rises from below as a near-black glass pill, like the Dynamic Island. */}
+            The confirmation rises from below as a warm charcoal pill, like the Dynamic Island. */}
         <div
           role="status"
           className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 pb-[env(safe-area-inset-bottom)]"
@@ -286,14 +315,14 @@ export default function App() {
                   animate={{ scale: 1, rotate: 0 }}
                   transition={{ type: 'spring', stiffness: 520, damping: 22, delay: 0.08 }}
                   className={`grid size-6 shrink-0 place-items-center rounded-full ${
-                    copied ? 'bg-cyan-400/20 text-cyan-300' : 'bg-amber-400/20 text-amber-300'
+                    copied ? 'bg-[#d4a359]/20 text-[#d4a359]' : 'bg-[#d97757]/20 text-[#e28b6b]'
                   }`}
                   aria-hidden="true"
                 >
                   {copied ? <Check size={14} strokeWidth={2.5} /> : <TriangleAlert size={14} strokeWidth={2.25} />}
                 </motion.span>
-                {copied && (zh ? `已复制 ${copyStatus.address}` : `Copied ${copyStatus.address}`)}
-                {copyStatus.kind === 'failed' && (zh ? '复制失败。可在联系方式中选择邮箱地址。' : 'Copy failed. You can select the address in Contact.')}
+                {copied && `Copied ${copyStatus.address}`}
+                {copyStatus.kind === 'failed' && 'Copy failed. You can select the address in Contact.'}
               </motion.div>
             )}
           </AnimatePresence>

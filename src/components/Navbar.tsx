@@ -7,33 +7,42 @@ import {
   useReducedMotion,
   useScroll,
   useSpring,
+  type Variants,
 } from 'motion/react'
 import { Menu, Moon, Search, Sun, X } from 'lucide-react'
-import type { Locale, Theme } from '@/types/portfolio'
+import type { Theme } from '@/types/portfolio'
 
 type NavbarProps = {
   theme: Theme
-  locale: Locale
   shortcut: string
   onToggleTheme: () => void
-  onToggleLocale: () => void
   onOpenPalette: () => void
   onNavigate: (sectionId: string) => void
 }
 
 const links = [
-  { id: 'showcase', en: 'Showcase', zh: '展示' },
-  { id: 'projects', en: 'Projects', zh: '项目' },
-  { id: 'about', en: 'About', zh: '关于' },
-  { id: 'contact', en: 'Contact', zh: '联系' },
+  { id: 'showcase', label: 'MotionTrack' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'theatre', label: 'Theatre' },
+  { id: 'about', label: 'About' },
+  { id: 'contact', label: 'Contact' },
 ] as const
 
 const EASE = [0.22, 1, 0.36, 1] as const
-// Critically damped: the pill lands without a wobble.
-const PILL_SPRING = { type: 'spring', stiffness: 460, damping: 40, mass: 0.9 } as const
+// Critically damped: the underline lands without a wobble.
+const INDICATOR_SPRING = { type: 'spring', stiffness: 520, damping: 44, mass: 0.8 } as const
 const PRESS_SPRING = { type: 'spring', stiffness: 640, damping: 32 } as const
-// How far past the top the bar deepens: enough to be deliberate, not twitchy.
-const ELEVATE_AFTER = 16
+// How far past the top the bar becomes paper: enough to be deliberate, not twitchy.
+const ELEVATE_AFTER = 12
+
+const menuList: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.035, delayChildren: 0.04 } },
+}
+const menuItem: Variants = {
+  hidden: { y: 8, opacity: 0 },
+  show: { y: 0, opacity: 1, transition: { duration: 0.32, ease: EASE } },
+}
 
 function useActiveSection() {
   const [active, setActive] = useState<string | undefined>()
@@ -88,19 +97,16 @@ function IconSwap({ id, children }: { id: string; children: ReactNode }) {
   )
 }
 
-export function Navbar({
-  theme, locale, shortcut, onToggleTheme, onToggleLocale, onOpenPalette, onNavigate,
-}: NavbarProps) {
+export function Navbar({ theme, shortcut, onToggleTheme, onOpenPalette, onNavigate }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(() => window.scrollY > ELEVATE_AFTER)
   const headerRef = useRef<HTMLElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const active = useActiveSection()
   const reduced = useReducedMotion()
-  const zh = locale === 'zh'
 
-  // Scroll progress glides along the bar's bottom hairline. Sprung, so it trails the page a
-  // touch and settles; with reduced motion it simply tracks the scroll position.
+  // Scroll progress rides the bar's bottom hairline. Sprung, so it trails the page a touch and
+  // settles; with reduced motion it simply tracks the scroll position.
   const { scrollY, scrollYProgress } = useScroll()
   const glide = useSpring(scrollYProgress, { stiffness: 150, damping: 26, mass: 0.35, restDelta: 0.0005 })
   useMotionValueEvent(scrollY, 'change', latest => {
@@ -146,43 +152,38 @@ export function Navbar({
         }
       }}
     >
-      {/* The frosted layer is a sibling of the menu: a backdrop filter nested in another one
-          only sees its parent, so keeping them apart lets the menu blur the page itself. */}
-      <div aria-hidden="true" className="nav-glass pointer-events-none absolute inset-0" />
+      <div aria-hidden="true" className="nav-bar pointer-events-none absolute inset-0" />
 
       <nav
-        aria-label={zh ? '主导航' : 'Primary'}
-        className="relative mx-auto flex h-[var(--nav-height)] max-w-6xl items-center justify-between gap-2 px-5 sm:gap-4 sm:px-8"
+        aria-label="Primary"
+        className="relative mx-auto flex h-[var(--nav-height)] max-w-[84rem] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12"
       >
-        <a href="#top" onClick={event => navigate(event, 'top')} className="group flex items-baseline gap-2.5">
-          <span className="text-[15px] font-semibold tracking-title text-ink">William Li</span>
-          <span className="hidden font-mono text-[11px] text-muted transition-colors duration-200 group-hover:text-accent-fg lg:inline">
-            {zh ? '滑铁卢 · 计算机工程' : 'CE / UW'}
-          </span>
-          <span className="sr-only">{zh ? '，回到顶部' : ', back to top'}</span>
+        <a href="#top" onClick={event => navigate(event, 'top')} className="inline-flex items-baseline">
+          <span className="font-serif text-[1.65rem] leading-none tracking-[-0.015em] text-ink">William Li</span>
+          <span className="sr-only">, back to top</span>
         </a>
 
-        <div className="flex items-center gap-1 sm:gap-2">
-          <ul role="list" className="mr-2 hidden items-center gap-0.5 md:flex">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <ul role="list" className="mr-2 hidden items-center gap-1 md:flex">
             {links.map(link => (
               <li key={link.id}>
                 <a
                   href={`#${link.id}`}
                   aria-current={active === link.id ? 'location' : undefined}
                   onClick={event => navigate(event, link.id)}
-                  className="relative isolate inline-flex h-8 items-center rounded-full px-3.5 text-sm text-muted transition-colors duration-200 hover:bg-ink/[0.04] hover:text-ink aria-[current=location]:text-ink"
+                  className="relative inline-flex h-9 items-center px-3 text-[13.5px] font-medium text-muted transition-colors duration-200 hover:text-ink aria-[current=location]:text-ink"
                 >
-                  {/* One shared pill: it travels between links as the active section changes.
+                  {link.label}
+                  {/* One shared underline: it travels between links as the active section changes.
                       With reducedMotion="user" (App) the layout animation is skipped and it simply jumps. */}
                   {active === link.id && (
                     <motion.span
-                      layoutId="nav-pill"
-                      transition={PILL_SPRING}
-                      className="absolute inset-0 -z-10 rounded-full bg-ink/[0.07] shadow-[inset_0_1px_0_rgb(255_255_255/0.55),inset_0_0_0_1px_rgb(15_23_42/0.06)] dark:bg-white/[0.1] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.12),inset_0_0_0_1px_rgb(255_255_255/0.06)]"
+                      layoutId="nav-indicator"
+                      transition={INDICATOR_SPRING}
                       aria-hidden="true"
+                      className="absolute inset-x-3 bottom-1 h-px bg-ink"
                     />
                   )}
-                  {link[locale]}
                 </a>
               </li>
             ))}
@@ -190,7 +191,7 @@ export function Navbar({
 
           <motion.button
             type="button"
-            whileTap={{ scale: 0.92 }}
+            whileTap={{ scale: 0.94 }}
             transition={PRESS_SPRING}
             onClick={event => {
               event.currentTarget.focus({ preventScroll: true })
@@ -199,34 +200,19 @@ export function Navbar({
             }}
             aria-haspopup="dialog"
             aria-keyshortcuts="Meta+K Control+K"
-            className="nav-btn whitespace-nowrap font-mono sm:px-2.5"
+            className="nav-btn whitespace-nowrap font-mono"
           >
-            <Search size={15} aria-hidden="true" className="md:hidden" />
-            <span className="hidden md:inline">{shortcut}</span>
-            <span className="sr-only">{zh ? '打开命令面板' : 'Open command palette'}</span>
+            <Search size={15} strokeWidth={1.75} aria-hidden="true" className="md:hidden" />
+            <span aria-hidden="true" className="hidden md:inline">{shortcut}</span>
+            <span className="sr-only">Open command palette</span>
           </motion.button>
 
           <motion.button
             type="button"
-            whileTap={{ scale: 0.92 }}
-            transition={PRESS_SPRING}
-            onClick={onToggleLocale}
-            aria-label={zh ? 'EN / 中文，切换到英语' : 'EN / 中文, switch to Simplified Chinese'}
-            className="nav-btn gap-1.5 whitespace-nowrap sm:px-2.5"
-          >
-            <span lang="en" className={zh ? 'text-muted' : 'text-ink'}>EN</span>
-            <span aria-hidden="true">/</span>
-            <span lang="zh-CN" className={zh ? 'text-ink' : 'text-muted'}>中文</span>
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.88 }}
+            whileTap={{ scale: 0.9 }}
             transition={PRESS_SPRING}
             onClick={onToggleTheme}
-            aria-label={theme === 'dark'
-              ? (zh ? '切换到浅色模式' : 'Switch to light mode')
-              : (zh ? '切换到深色模式' : 'Switch to dark mode')}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             className="nav-btn w-9 px-0"
           >
             <IconSwap id={theme}>
@@ -239,55 +225,72 @@ export function Navbar({
           <motion.button
             ref={menuButton}
             type="button"
-            whileTap={{ scale: 0.88 }}
+            whileTap={{ scale: 0.9 }}
             transition={PRESS_SPRING}
             onClick={() => setMenuOpen(open => !open)}
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
-            aria-label={zh ? '导航菜单' : 'Navigation menu'}
+            aria-label="Navigation menu"
             className="nav-btn w-9 px-0 md:hidden"
           >
             <IconSwap id={menuOpen ? 'close' : 'open'}>
-              {menuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
+              {menuOpen ? <X size={16} strokeWidth={1.75} aria-hidden="true" /> : <Menu size={16} strokeWidth={1.75} aria-hidden="true" />}
             </IconSwap>
           </motion.button>
         </div>
+      </nav>
 
-        <AnimatePresence>
-          {menuOpen && (
+      {/* The menu is a solid sheet of paper: hero type must never bleed through it. It hangs from the
+          bar's bottom edge and spans the full width, like a table of contents folding down. */}
+      <AnimatePresence>
+        {menuOpen && (
+          <>
+            {/* A flat scrim under the sheet (opacity only, no blur): it says "this is modal-ish" and a
+                tap anywhere on it closes the menu. It starts below the bar so the bar stays crisp. */}
             <motion.div
+              key="scrim"
+              aria-hidden="true"
+              onClick={() => setMenuOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.24, ease: EASE }}
+              className="fixed inset-x-0 top-[var(--nav-height)] bottom-0 bg-[rgb(20_19_17/0.34)] md:hidden dark:bg-black/55"
+            />
+            <motion.div
+              key="sheet"
               id="mobile-menu"
               data-lenis-prevent
-              initial={{ opacity: 0, y: -10, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.97 }}
-              transition={{ duration: 0.22, ease: EASE }}
-              className="glass absolute inset-x-3 top-[calc(100%+0.5rem)] max-h-[calc(100dvh-var(--nav-height)-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl p-2 sm:inset-x-5 md:hidden"
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.24, ease: EASE }}
+              className="absolute inset-x-0 top-full max-h-[calc(100dvh-var(--nav-height))] overflow-y-auto overscroll-contain border-b border-hairline bg-paper md:hidden"
             >
-              <ul role="list">
+              <motion.ul role="list" variants={menuList} initial="hidden" animate="show" className="mx-auto max-w-[84rem] px-5 pb-3 sm:px-8">
                 {links.map(link => (
-                  <li key={link.id}>
+                  <motion.li key={link.id} variants={menuItem} className="border-t border-hairline first:border-t-0">
                     <a
                       href={`#${link.id}`}
                       aria-current={active === link.id ? 'location' : undefined}
                       onClick={event => navigate(event, link.id)}
-                      className="block rounded-xl px-4 py-3.5 text-base text-ink transition-colors duration-200 hover:bg-ink/[0.05] aria-[current=location]:bg-ink/[0.06] aria-[current=location]:text-accent-fg"
+                      className="flex items-baseline justify-between gap-4 py-4 font-serif text-[2.125rem] leading-none tracking-[-0.02em] text-ink aria-[current=location]:text-accent-fg"
                     >
-                      {link[locale]}
+                      {link.label}
                     </a>
-                  </li>
+                  </motion.li>
                 ))}
-              </ul>
+              </motion.ul>
             </motion.div>
-          )}
-        </AnimatePresence>
-      </nav>
+          </>
+        )}
+      </AnimatePresence>
 
-      {/* Scroll progress rail, riding the bar's bottom hairline across the full width */}
+      {/* Scroll progress: a thin vermilion line riding the bar's bottom hairline */}
       <motion.span
         aria-hidden="true"
         style={{ scaleX: reduced ? scrollYProgress : glide }}
-        className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] origin-left bg-gradient-to-r from-accent via-sky-300 to-accent-2 shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_55%,transparent)]"
+        className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] origin-left bg-accent"
       />
     </header>
   )

@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent, ReactNode, RefObject } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react'
-import { Maximize2, Pause, Play, Volume2, VolumeX } from 'lucide-react'
-import { t } from '@/data/portfolio'
-import type { Locale, ProjectMedia } from '@/types/portfolio'
+import { Pause, Play, Volume2, VolumeX } from 'lucide-react'
+import type { ProjectMedia } from '@/types/portfolio'
 
 type ProjectVideoPreviewProps = {
   media: ProjectMedia
-  locale: Locale
   variant?: 'card' | 'theater'
   /**
    * Card variant only: the card is asking for motion (pointer hover, keyboard focus, or the card
@@ -23,6 +21,8 @@ type ProjectVideoPreviewProps = {
 }
 
 const SPRING = { type: 'spring', stiffness: 520, damping: 34 } as const
+/** timeupdate lands ~4x a second; a matching linear transition turns those steps into a smooth line. */
+const TIMELINE_TRANSITION = 'transform 300ms linear'
 
 /** "0:31" -> 31. Used until the browser reports the real duration. */
 function parseClock(value: string) {
@@ -96,12 +96,14 @@ function useManagedPlayback(
 
 /* ---------------------------------------------------------------------------
    Card: a purely visual preview. Nothing in here is focusable or announced, so it can live
-   inside a card without nesting an interactive element in another one.
+   beside a button without nesting one interactive element in another. A hairline along the
+   bottom edge fills as the film runs, like a timeline.
    --------------------------------------------------------------------------- */
-function CardPreview({ media, locale, active = false, paused = false, className = '' }: ProjectVideoPreviewProps) {
-  const zh = locale === 'zh'
+function CardPreview({ media, active = false, paused = false, className = '' }: ProjectVideoPreviewProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const timelineRef = useRef<HTMLSpanElement>(null)
+  const lastProgress = useRef(0)
   const reduced = useReducedMotion()
   const onScreen = useInView(stageRef, { amount: 0.25 })
   const visible = useDocumentVisible()
@@ -110,11 +112,28 @@ function CardPreview({ media, locale, active = false, paused = false, className 
   const shouldPlay = !paused && active && onScreen && visible && !reduced && !failed
   const { playing, mediaProps } = useManagedPlayback(videoRef, shouldPlay)
 
+  // Written straight to the DOM: timeupdate fires ~4x a second and must not re-render the card.
+  function follow(video: HTMLVideoElement) {
+    const line = timelineRef.current
+    if (!line || !(video.duration > 0)) return
+    const progress = video.currentTime / video.duration
+    if (progress < lastProgress.current - 0.2) {
+      // The loop wrapped: snap back instead of sliding the whole way home.
+      line.style.transition = 'none'
+      line.style.transform = 'scaleX(0)'
+      requestAnimationFrame(() => { line.style.transition = TIMELINE_TRANSITION })
+    } else {
+      line.style.transform = `scaleX(${progress})`
+    }
+    lastProgress.current = progress
+  }
+
   return (
     <div
       ref={stageRef}
       aria-hidden="true"
-      className={`relative aspect-[16/10] overflow-hidden rounded-xl bg-[#05070a] ring-1 ring-black/60 ${className}`}
+      data-cursor="PLAY"
+      className={`relative aspect-[16/10] overflow-hidden rounded-[2px] bg-[#0c0b0a] ${className}`}
     >
       {failed ? (
         <img src={media.poster} alt="" className="absolute inset-0 size-full object-cover" />
@@ -130,35 +149,32 @@ function CardPreview({ media, locale, active = false, paused = false, className 
           disablePictureInPicture
           disableRemotePlayback
           onError={() => setFailed(true)}
-          className="absolute inset-0 size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035] group-has-[:focus-visible]:scale-[1.035]"
+          onTimeUpdate={event => follow(event.currentTarget)}
+          className="absolute inset-0 size-full object-cover transition-transform duration-[900ms] ease-out group-hover/spread:scale-[1.025] group-has-[:focus-visible]/spread:scale-[1.025]"
           {...mediaProps}
         >
           <Sources media={media} onFail={() => setFailed(true)} />
         </video>
       )}
 
-      {/* Bottom scrim keeps the pill legible over any frame */}
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 via-black/15 to-transparent" />
-      {/* Lit glass edge, drawn over the picture */}
-      <span className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_rgb(255_255_255/0.16),inset_0_0_0_1px_rgb(255_255_255/0.07)]" />
+      {/* A low scrim keeps the timecode legible over any frame */}
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/55 to-transparent" />
 
       {!failed && (
-        <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-black/72 py-1 pr-3 pl-2.5 font-mono text-[11px] font-medium text-white ring-1 ring-white/15">
-          <span className="relative flex size-1.5 shrink-0">
-            {/* Remounts on each play, so it pulses twice then rests (WCAG 2.2.2) */}
-            {playing && <span className="status-ping absolute inset-0 rounded-full bg-cyan-300" />}
-            <span className={`relative size-1.5 rounded-full transition-colors duration-300 ${playing ? 'bg-cyan-300' : 'bg-white/50'}`} />
+        <>
+          <span className="absolute bottom-3.5 left-4 inline-flex items-center gap-2 font-mono text-[11px] text-[#f1ede6]">
+            <span
+              className={`size-1.5 rounded-full border border-[#f1ede6] transition-colors duration-300 ${playing ? 'bg-[#f1ede6]' : 'bg-transparent'}`}
+            />
+            <span className="tabular-nums">{media.duration}</span>
           </span>
-          <span>
-            {zh ? '预览' : 'PREVIEW'} · <span className="tabular-nums">{media.duration}</span>
-          </span>
-        </span>
+          <span
+            ref={timelineRef}
+            className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-[#f1ede6]"
+            style={{ transform: 'scaleX(0)', transition: TIMELINE_TRANSITION }}
+          />
+        </>
       )}
-
-      {/* Expand cue: appears when the card is touched. Always shown where there is no hover. */}
-      <span className="absolute top-3 right-3 grid size-7 translate-y-1 scale-90 place-items-center rounded-full bg-black/72 text-white opacity-0 ring-1 ring-white/15 transition duration-500 ease-out group-hover:translate-y-0 group-hover:scale-100 group-hover:opacity-100 group-has-[:focus-visible]:translate-y-0 group-has-[:focus-visible]:scale-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:scale-100 [@media(hover:none)]:opacity-100">
-        <Maximize2 size={13} strokeWidth={2} />
-      </span>
     </div>
   )
 }
@@ -175,15 +191,14 @@ function ControlButton({ label, onClick, children }: { label: string; onClick: (
       aria-label={label}
       whileTap={{ scale: 0.9 }}
       transition={SPRING}
-      className="grid size-9 shrink-0 place-items-center rounded-full bg-white/12 text-white transition-colors duration-200 hover:bg-white/24 focus-visible:outline-[#7dd3fc]"
+      className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 text-[#f1ede6] transition-colors duration-200 hover:bg-white/20 focus-visible:outline-[#e28b6b]"
     >
       {children}
     </motion.button>
   )
 }
 
-function TheaterPreview({ media, locale, label, paused = false, className = '' }: ProjectVideoPreviewProps) {
-  const zh = locale === 'zh'
+function TheaterPreview({ media, label, paused = false, className = '' }: ProjectVideoPreviewProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const rangeRef = useRef<HTMLInputElement>(null)
@@ -271,13 +286,12 @@ function TheaterPreview({ media, locale, label, paused = false, className = '' }
   }
 
   const total = duration || fallbackDuration
-  const regionLabel = label ?? (zh ? '项目演示视频' : 'Project showcase video')
 
   return (
-    <figure aria-label={regionLabel} className={`m-0 ${className}`}>
+    <figure aria-label={label ?? 'Project showcase video'} className={`m-0 ${className}`}>
       <div
         ref={stageRef}
-        className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-[#05070a] shadow-[0_28px_70px_-28px_rgb(0_0_0/0.6),0_10px_24px_-10px_rgb(0_0_0/0.4)] ring-1 ring-black/60"
+        className="relative aspect-[16/10] overflow-hidden rounded-[2px] bg-[#0c0b0a] ring-1 ring-black/50"
       >
         {failed ? (
           <img src={media.poster} alt="" className="absolute inset-0 size-full object-contain" />
@@ -306,16 +320,16 @@ function TheaterPreview({ media, locale, label, paused = false, className = '' }
           </video>
         )}
 
-        <span className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_rgb(255_255_255/0.16),inset_0_0_0_1px_rgb(255_255_255/0.07)]" />
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent" />
 
         {failed ? (
-          <p role="status" className="absolute inset-x-3 bottom-3 rounded-2xl bg-black/65 px-4 py-3 text-center text-[13px] text-white ring-1 ring-white/15 backdrop-blur-xl">
-            {zh ? '视频暂时无法播放' : 'Video unavailable right now'}
+          <p role="status" className="absolute inset-x-3 bottom-3 rounded-[2px] bg-[#0c0b0a]/90 px-4 py-3 text-center text-[13px] text-[#f1ede6] ring-1 ring-white/15">
+            Video unavailable right now
           </p>
         ) : (
-          <div className="absolute inset-x-2.5 bottom-2.5 flex items-center gap-2 rounded-2xl bg-black/55 px-2 py-1.5 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_8px_24px_-8px_rgb(0_0_0/0.6)] ring-1 ring-white/12 backdrop-blur-xl backdrop-saturate-150 sm:inset-x-3 sm:bottom-3 sm:gap-3 sm:px-2.5">
-            <ControlButton label={playing ? (zh ? '暂停视频' : 'Pause video') : (zh ? '播放视频' : 'Play video')} onClick={togglePlay}>
+          // A matte bar, not frosted glass: nothing here blurs the picture behind it.
+          <div className="absolute inset-x-2.5 bottom-2.5 flex items-center gap-2 rounded-lg bg-[#0c0b0a]/85 px-2 py-1.5 text-[#f1ede6] ring-1 ring-white/12 sm:inset-x-3 sm:bottom-3 sm:gap-3 sm:px-2.5">
+            <ControlButton label={playing ? 'Pause video' : 'Play video'} onClick={togglePlay}>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
                   key={playing ? 'pause' : 'play'}
@@ -332,7 +346,7 @@ function TheaterPreview({ media, locale, label, paused = false, className = '' }
               </AnimatePresence>
             </ControlButton>
 
-            <span aria-hidden="true" className="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums text-white/90">
+            <span aria-hidden="true" className="w-8 shrink-0 text-right font-mono text-[11px] tabular-nums text-[#f1ede6]/90">
               {clock(elapsed)}
             </span>
             <input
@@ -348,15 +362,15 @@ function TheaterPreview({ media, locale, label, paused = false, className = '' }
               onPointerUp={() => { scrubbing.current = false }}
               onPointerCancel={() => { scrubbing.current = false }}
               onBlur={() => { scrubbing.current = false }}
-              aria-label={zh ? '视频进度' : 'Video progress'}
-              aria-valuetext={zh ? `${clock(elapsed)}，共 ${clock(total)}` : `${clock(elapsed)} of ${clock(total)}`}
+              aria-label="Video progress"
+              aria-valuetext={`${clock(elapsed)} of ${clock(total)}`}
               className="scrubber min-w-0 flex-1"
             />
-            <span aria-hidden="true" className="w-8 shrink-0 font-mono text-[11px] tabular-nums text-white/65">
+            <span aria-hidden="true" className="w-8 shrink-0 font-mono text-[11px] tabular-nums text-[#f1ede6]/65">
               {clock(total)}
             </span>
 
-            <ControlButton label={muted ? (zh ? '取消静音' : 'Unmute') : (zh ? '静音' : 'Mute')} onClick={toggleMute}>
+            <ControlButton label={muted ? 'Unmute' : 'Mute'} onClick={toggleMute}>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span
                   key={muted ? 'muted' : 'sound'}
@@ -376,8 +390,8 @@ function TheaterPreview({ media, locale, label, paused = false, className = '' }
         )}
       </div>
 
-      <figcaption className="mt-3.5 px-1 text-pretty text-[13px] leading-relaxed text-muted">
-        {t(media.caption, locale)}
+      <figcaption className="mt-3.5 text-pretty font-serif text-[1.0625rem] leading-snug text-muted italic">
+        {media.caption}
       </figcaption>
     </figure>
   )

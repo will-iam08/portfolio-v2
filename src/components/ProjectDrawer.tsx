@@ -1,54 +1,53 @@
 import { motion, type Variants } from 'motion/react'
 import { ArrowUpRight, X } from 'lucide-react'
-import { t } from '@/data/portfolio'
 import { ProjectVideoPreview } from '@/components/ProjectVideoPreview'
-import type { Locale, Project } from '@/types/portfolio'
+import type { Project } from '@/types/portfolio'
 
 const EASE = [0.22, 1, 0.36, 1] as const
-const SPRING = { type: 'spring', stiffness: 520, damping: 40 } as const
 const PRESS = { type: 'spring', stiffness: 640, damping: 32 } as const
 
-// The sheet slides in (CSS); its content settles a beat behind it. Transform only.
+// The sheet slides in (CSS); its content settles a beat behind it. Position only, so nothing is
+// ever invisible while it waits.
 const stagger: Variants = {
   hidden: {},
   show: { transition: { staggerChildren: 0.05, delayChildren: 0.12 } },
 }
 const rise: Variants = {
-  hidden: { y: 18 },
+  hidden: { y: 16 },
   show: { y: 0, transition: { duration: 0.7, ease: EASE } },
 }
-const arrow: Variants = {
-  hover: { x: 2, y: -2 },
+
+/** "My Internship Notebook — Offline PWA & Java REST API" → the name, and what it is. */
+function splitTitle(title: string) {
+  const [name, ...rest] = title.split(/\s+[—–-]\s+/)
+  return { name, descriptor: rest.join(' — ') }
 }
 
-const groupLabel = 'text-[13px] font-semibold text-muted'
+const subhead = 'font-serif text-[1.5rem] leading-none tracking-[-0.01em] text-ink italic'
 
-export function ProjectDrawer({ project, locale, closing = false, onClose }: {
+export function ProjectDrawer({ project, closing = false, onClose }: {
   project: Project
-  locale: Locale
   closing?: boolean
   onClose: () => void
 }) {
-  const zh = locale === 'zh'
-  const title = t(project.shortTitle, locale) || t(project.title, locale)
+  const { name, descriptor } = splitTitle(project.title)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-4 border-b border-hairline px-5 py-3.5 sm:px-7">
-        <p className="kicker kicker--quiet" data-index={project.index}>
-          {t(project.category, locale)}
-        </p>
+      <div className="flex shrink-0 items-center gap-4 border-b border-hairline px-5 py-3.5 sm:px-8">
+        <span className="font-mono text-[12px] tabular-nums text-ink">{project.index}</span>
+        <span className="min-w-0 truncate text-[13px] text-muted">{project.category}</span>
         <motion.button
           data-initial-focus
           type="button"
           onClick={() => { if (!closing) onClose() }}
           whileTap={{ scale: 0.94 }}
           transition={PRESS}
-          aria-label={zh ? '关闭项目详情' : 'Close case study'}
+          aria-label="Close case study"
           aria-keyshortcuts="Escape"
-          className="nav-btn shrink-0 gap-2 px-3 font-mono"
+          className="nav-btn ml-auto shrink-0 gap-2 px-3.5"
         >
-          {zh ? '关闭' : 'Close'}
+          Close
           <X size={15} strokeWidth={1.75} aria-hidden="true" />
         </motion.button>
       </div>
@@ -56,60 +55,64 @@ export function ProjectDrawer({ project, locale, closing = false, onClose }: {
       <div
         key={project.id}
         role="region"
-        aria-label={zh ? '项目详情内容' : 'Case study content'}
+        aria-label="Case study content"
         tabIndex={0}
         data-lenis-prevent
-        className="scrollbar-quiet min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-8 focus-visible:outline-offset-[-3px] sm:px-7 sm:pt-6 sm:pb-10"
+        className="scrollbar-quiet min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-6 pb-12 focus-visible:outline-offset-[-3px] sm:px-8 sm:pt-8 sm:pb-16"
       >
         <motion.div variants={stagger} initial="hidden" animate="show">
           {project.media && (
             <motion.div variants={rise}>
               <ProjectVideoPreview
                 media={project.media}
-                locale={locale}
                 variant="theater"
                 paused={closing}
-                label={zh ? `${title}演示视频` : `${title} showcase video`}
+                label={`${name} showcase video`}
               />
             </motion.div>
           )}
 
-          <motion.div variants={rise} className="mt-9">
+          <motion.div variants={rise} className="mt-10">
             <h2
               id="project-drawer-title"
-              className="text-balance text-[clamp(1.875rem,1.5rem+1.4vw,2.375rem)] leading-[1.12] font-semibold tracking-title text-ink"
+              className="text-balance font-serif text-[clamp(2.5rem,1.9rem+2.6vw,3.75rem)] leading-[0.98] tracking-[-0.025em] text-ink"
             >
-              {t(project.title, locale)}
+              {name}
             </h2>
-            <p className="mt-4 text-pretty text-base text-muted">{t(project.tagline, locale)}</p>
+            {descriptor && (
+              <p className="mt-3 font-serif text-[1.5rem] leading-tight text-muted italic">{descriptor}</p>
+            )}
           </motion.div>
 
-          <motion.dl variants={rise} className="mt-7 grid grid-cols-2 gap-2.5">
-            <div className="surface-inset rounded-xl px-4 py-3.5">
-              <dt className="text-meta font-medium text-muted">{zh ? '角色' : 'Role'}</dt>
-              <dd className="mt-1 text-pretty text-sm font-medium text-ink">{t(project.role, locale)}</dd>
+          <motion.dl variants={rise} className="mt-8 grid grid-cols-2 border-y border-hairline">
+            <div className="py-4 pr-4">
+              <dt className="text-[12.5px] text-muted">Role</dt>
+              <dd className="mt-1 text-pretty text-[14.5px] leading-snug font-medium text-ink">{project.role}</dd>
             </div>
-            <div className="surface-inset rounded-xl px-4 py-3.5">
-              <dt className="text-meta font-medium text-muted">{zh ? '时间' : 'Period'}</dt>
-              <dd className="mt-1 text-sm font-medium tabular-nums text-ink">{t(project.period, locale)}</dd>
+            <div className="border-l border-hairline py-4 pl-5">
+              <dt className="text-[12.5px] text-muted">Period</dt>
+              <dd className="mt-1 font-mono text-[13px] leading-snug tabular-nums text-ink">{project.period}</dd>
             </div>
           </motion.dl>
 
-          <motion.p variants={rise} className="mt-8 text-pretty text-base leading-relaxed text-ink">
-            {t(project.summary, locale)}
+          <motion.p variants={rise} className="mt-8 max-w-[62ch] text-pretty text-base leading-[1.75] text-ink">
+            {project.summary}
           </motion.p>
 
           {project.metrics.length > 0 && (
-            <motion.section variants={rise} className="mt-10" aria-labelledby="project-metrics-title">
-              <h3 id="project-metrics-title" className={groupLabel}>
-                {zh ? '关键指标' : 'Metrics'}
-              </h3>
-              <dl className="mt-4 grid grid-cols-2 gap-3 [&>:last-child:nth-child(odd)]:col-span-2">
-                {project.metrics.map(metric => (
-                  <div key={metric.label.en} className="surface surface--flat flex min-w-0 flex-col rounded-2xl p-4">
-                    <dt className="order-2 mt-1.5 text-meta leading-snug text-muted">{t(metric.label, locale)}</dt>
-                    <dd className="break-words font-mono text-xl font-medium tabular-nums tracking-tight text-ink sm:text-2xl">
-                      {t(metric.value, locale)}
+            <motion.section variants={rise} className="mt-12" aria-labelledby="project-metrics-title">
+              <h3 id="project-metrics-title" className={subhead}>Metrics</h3>
+              <dl className="mt-5 grid grid-cols-2 border-t border-hairline sm:grid-cols-4">
+                {project.metrics.map((metric, index) => (
+                  <div
+                    key={metric.label}
+                    className={`flex min-w-0 flex-col-reverse justify-end gap-2 border-b border-hairline py-5 sm:border-b-0 sm:pr-4 ${
+                      index % 2 === 1 ? 'border-l pl-5 sm:pl-5' : 'pr-4'
+                    } ${index > 0 ? 'sm:border-l sm:pl-5' : ''}`}
+                  >
+                    <dt className="text-[12px] leading-snug text-muted">{metric.label}</dt>
+                    <dd className="break-words font-serif text-[1.875rem] leading-none tracking-[-0.02em] text-ink">
+                      {metric.value}
                     </dd>
                   </div>
                 ))}
@@ -118,56 +121,46 @@ export function ProjectDrawer({ project, locale, closing = false, onClose }: {
           )}
 
           {project.highlights.length > 0 && (
-            <motion.section variants={rise} className="mt-10">
-              <h3 className={groupLabel}>
-                {zh ? '工程亮点' : 'Engineering highlights'}
-              </h3>
-              <ul role="list" className="surface-inset mt-4 divide-y divide-hairline rounded-2xl">
+            <motion.section variants={rise} className="mt-12" aria-labelledby="project-highlights-title">
+              <h3 id="project-highlights-title" className={subhead}>Highlights</h3>
+              <ul role="list" className="mt-5 divide-y divide-hairline border-t border-hairline">
                 {project.highlights.map(highlight => (
-                  <li key={highlight.en} className="flex gap-3.5 px-4 py-4">
-                    {/* Accent marker: these are findings, not steps, so no numbering */}
-                    <span
-                      aria-hidden="true"
-                      className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_20%,transparent)]"
-                    />
-                    <span className="text-pretty text-[15px] leading-relaxed text-ink">{t(highlight, locale)}</span>
+                  <li key={highlight} className="flex gap-4 py-4">
+                    {/* A short printed dash: these are findings, not steps, so nothing is numbered */}
+                    <span aria-hidden="true" className="mt-[0.82em] h-px w-3.5 shrink-0 bg-accent" />
+                    <span className="text-pretty text-[15px] leading-[1.7] text-ink">{highlight}</span>
                   </li>
                 ))}
               </ul>
             </motion.section>
           )}
 
-          <motion.section variants={rise} className="mt-10">
-            <h3 className={groupLabel}>
-              {zh ? '技术栈' : 'Stack'}
-            </h3>
-            <ul role="list" className="mt-4 flex flex-wrap gap-2">
-              {project.stack.map(skill => (
-                <li key={t(skill, 'en')} className="chip chip--skill">
-                  {t(skill, locale)}
-                </li>
-              ))}
-            </ul>
+          <motion.section variants={rise} className="mt-12" aria-labelledby="project-stack-title">
+            <h3 id="project-stack-title" className={subhead}>Stack</h3>
+            <p className="mt-5 max-w-[56ch] border-t border-hairline pt-4 font-mono text-[12.5px] leading-[2] text-muted">
+              {project.stack.join(', ')}
+            </p>
           </motion.section>
 
           {project.links.length > 0 && (
-            <motion.div variants={rise} className="mt-10 flex flex-wrap gap-3 pb-4">
+            <motion.div variants={rise} className="mt-12 flex flex-wrap gap-3">
               {project.links.map((link, index) => (
-                <motion.a
+                <a
                   key={link.href}
                   href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  whileHover="hover"
-                  whileTap={{ scale: 0.97 }}
-                  transition={PRESS}
-                  className={`btn ${index === 0 ? 'btn-primary' : 'btn-glass'}`}
+                  className={`btn group/link ${index === 0 ? 'btn-primary' : 'btn-outline'}`}
                 >
-                  {t(link.label, locale)}
-                  <motion.span variants={arrow} transition={SPRING} className="inline-flex" aria-hidden="true">
-                    <ArrowUpRight size={15} strokeWidth={1.75} />
-                  </motion.span>
-                </motion.a>
+                  {link.label}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                  <ArrowUpRight
+                    size={15}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                    className="transition-transform duration-300 ease-out group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5"
+                  />
+                </a>
               ))}
             </motion.div>
           )}

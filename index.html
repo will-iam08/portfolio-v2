@@ -6,64 +6,55 @@
     <title>William Li · Computer Engineering</title>
     <meta
       name="description"
-      content="William Li — Computer Engineering (Co-op) at the University of Waterloo. Firmware, embedded systems and full-stack software portfolio."
+      content="William Li — Computer Engineering (Co-op) at the University of Waterloo. Firmware, embedded systems and full-stack software, plus a personal theatre of favorite films."
     />
     <meta name="author" content="William Li" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f7f8fa" />
+    <meta name="theme-color" content="#f4f1ea" />
     <meta property="og:title" content="William Li — Computer Engineering" />
     <meta
       property="og:description"
-      content="William Li — Computer Engineering (Co-op) at the University of Waterloo. Firmware, embedded systems and full-stack software portfolio."
+      content="William Li — Computer Engineering (Co-op) at the University of Waterloo. Firmware, embedded systems and full-stack software, plus a personal theatre of favorite films."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="William Li" />
     <meta name="twitter:card" content="summary" />
 
+    <!-- A bone-paper square, an ink W, one vermilion full stop. -->
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230B0D10'/%3E%3Cpath d='M6.5 10.5 11 22l5-9.5L21 22l4.5-11.5' fill='none' stroke='%2338BDF8' stroke-width='2.6' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23141311'/%3E%3Ctext x='15' y='24' text-anchor='middle' font-family='Georgia,serif' font-size='25' fill='%23f4f1ea'%3EW%3C/text%3E%3Ccircle cx='26.5' cy='23.5' r='2.4' fill='%23d97757'/%3E%3C/svg%3E"
     />
 
-    <!-- Anti-FOUC: resolve theme before first paint -->
+    <!-- Anti-FOUC: resolve theme before first paint. Bone paper is the default; dark only when the
+         visitor chose it. This must agree with usePreferences, or a dark-OS first visit would flash. -->
     <script>
       (function () {
         try {
-          var stored = localStorage.getItem('portfolio-v2-theme')
-          var theme =
-            stored === 'dark' || stored === 'light'
-              ? stored
-              : window.matchMedia('(prefers-color-scheme: dark)').matches
-                ? 'dark'
-                : 'light'
-          var root = document.documentElement
-          root.classList.toggle('dark', theme === 'dark')
-          document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#06080c' : '#f7f8fa'
-          if (localStorage.getItem('portfolio-v2-locale') === 'zh') {
-            root.lang = 'zh-CN'
-            document.title = 'William Li · 计算机工程'
-          }
+          var dark = localStorage.getItem('portfolio-v2-theme') === 'dark'
+          document.documentElement.classList.toggle('dark', dark)
+          document.querySelector('meta[name="theme-color"]').content = dark ? '#0e0e0d' : '#f4f1ea'
         } catch (e) {}
       })()
     </script>
-    <!-- Porcelain / obsidian canvas until the stylesheet lands (keep in sync with --paper in index.css) -->
+    <!-- Bone paper / film charcoal until the stylesheet lands (keep in sync with --paper in index.css) -->
     <style>
-      html { background: #f7f8fa; color-scheme: light; }
-      html.dark { background: #06080c; color-scheme: dark; }
+      html { background: #f4f1ea; color-scheme: light; }
+      html.dark { background: #0e0e0d; color-scheme: dark; }
     </style>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
     <div id="root"></div>
     <noscript>
-      <p style="max-width: 40rem; margin: 4rem auto; padding: 0 1.25rem; font: 16px/1.6 system-ui, sans-serif">
+      <p style="max-width: 40rem; margin: 4rem auto; padding: 0 1.25rem; font: 18px/1.6 Georgia, serif">
         William Li — Computer Engineering (Co-op), University of Waterloo. This portfolio needs JavaScript to display.
       </p>
     </noscript>

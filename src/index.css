@@ -2,24 +2,29 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ---------------------------------------------------------------------------
-   Design tokens
+   Design tokens — Editorial print × A24 cinema
+   Bone paper by day, film charcoal by night, and one screening room that is
+   always dark. Instrument Serif carries the voice; Plus Jakarta Sans does the
+   work; JetBrains Mono is reserved for data (years, runtimes, stacks, clocks).
    --------------------------------------------------------------------------- */
 @theme static {
-  --font-sans: 'Plus Jakarta Sans', 'Noto Sans SC', ui-sans-serif, system-ui, -apple-system,
-    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas,
-    'Liberation Mono', 'Noto Sans SC', monospace;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
-  /* Apple's sheet curve: fast departure, long soft landing. */
+  /* The sheet curve: fast departure, long soft landing. */
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* Type scale — one named step per role, so every section speaks the same language.
-     display 104 → feature 76 → title 56 → heading 32 → lead 26 → body 17 → meta 12 */
-  --text-display: clamp(3.5rem, 2rem + 7.2vw, 6.5rem);
-  --text-display--line-height: 0.92;
+  /* Type scale — one named step per role.
+     mega 152 (the name) → display 96 → feature 76 → title 56 → heading 32 → lead 26 → meta 12 */
+  --text-mega: clamp(4.2rem, 11vw, 9.5rem);
+  --text-mega--line-height: 0.9;
+  --text-display: clamp(3.25rem, 1.9rem + 6vw, 6rem);
+  --text-display--line-height: 0.95;
   --text-feature: clamp(2.75rem, 1.6rem + 5vw, 4.75rem);
-  --text-feature--line-height: 0.96;
+  --text-feature--line-height: 0.98;
   --text-title: clamp(2.25rem, 1.4rem + 3.2vw, 3.5rem);
   --text-title--line-height: 1.04;
   --text-heading: clamp(1.625rem, 1.3rem + 1vw, 2rem);
@@ -29,189 +34,122 @@
   --text-meta: 0.75rem;
   --text-meta--line-height: 1.25rem;
 
-  /* Optical tracking: tight on large Latin, relaxed on small labels. CJK resets below. */
+  /* Serif display wants a little negative tracking; small labels want a little air. */
   --tracking-display: -0.05em;
-  --tracking-title: -0.03em;
+  --tracking-serif: -0.022em;
+  --tracking-serif-tight: -0.035em;
+  --tracking-title: -0.02em;
   --tracking-label: 0.02em;
-
-  /* Radii: 2xl is the card radius. xl (12px, Tailwind's default) is its concentric inner radius,
-     so media inset by 8px inside a card has corners that run parallel to the card's. */
-  --radius-2xl: 1.25rem;
+  --tracking-slate: 0.18em;
 }
 
 :root {
-  --nav-height: 3.5rem;
+  --nav-height: 3.75rem;
   --anchor-offset: calc(var(--nav-height) + 1rem);
   /* Kicker label column: index (2 digits) + 0.75rem + 1.75rem micro-rule + 0.75rem */
   --kicker-indent: 4.3rem;
 
-  /* Porcelain studio ----------------------------------------------------- */
-  --paper: #f7f8fa;
-  --elevated: #ffffff;
-  --ink: #0b0d10;
-  --muted: #525866;
-  --hairline: #e3e6ec;
-  --accent: #0284c7;
-  /* Accessible accent for small text on paper (>= 4.5:1) */
-  --accent-fg: #0369a1;
-  --accent-2: #4f46e5;
+  /* Archival bone paper ---------------------------------------------------- */
+  --paper: #f4f1ea;
+  --elevated: #faf8f3;
+  --ink: #141311;
+  --muted: #635e56;
+  --hairline: #ddd6ca;
+  --accent: #a63a2b;
+  /* Accessible vermilion for small text on paper (6.97:1) */
+  --accent-fg: #932f21;
+  --accent-2: #932f21; /* legacy alias: the old second accent now folds into the one warm accent */
+  --brass: #8a6420; /* aged brass for light surfaces (4.7:1); the theatre uses its own, brighter brass */
+  --ivory: #f1ede6;
 
-  /* Surfaces: crisp white, lit from above ---------------------------------- */
-  --surface: linear-gradient(180deg, #ffffff 0%, #fdfdfe 100%);
-  --surface-blur: none;
-  --surface-inset: rgb(15 23 42 / 0.035);
-  --surface-inset-ring: rgb(15 23 42 / 0.06);
-  --inset-edge: rgb(15 23 42 / 0.04);
+  /* Flat surfaces: a mat, not a glow. */
+  --surface: var(--elevated);
+  --surface-inset: rgb(20 19 17 / 0.04);
+  --surface-inset-ring: var(--hairline);
+  --inset-edge: rgb(20 19 17 / 0.05);
 
-  --shadow-card:
-    inset 0 1px 0 rgb(255 255 255 / 0.85),
-    0 0 0 1px rgb(15 23 42 / 0.05),
-    0 8px 22px -10px rgb(15 23 42 / 0.12);
-  --shadow-card-hover:
-    inset 0 1px 0 rgb(255 255 255 / 0.9),
-    0 0 0 1px rgb(15 23 42 / 0.08),
-    0 18px 36px -14px rgb(15 23 42 / 0.18);
-  --shadow-glass:
-    inset 0 1px 0 rgb(255 255 255 / 0.75),
-    0 0 0 1px rgb(15 23 42 / 0.07),
-    0 12px 28px -12px rgb(15 23 42 / 0.16);
-  --shadow-sheet:
-    inset 0 1px 0 rgb(255 255 255 / 0.75),
-    0 0 0 1px rgb(15 23 42 / 0.08),
-    0 24px 64px -16px rgb(15 23 42 / 0.32);
+  --glass-bg: rgb(250 248 243 / 0.94);
+  --nav-bg: rgb(244 241 234 / 0);
+  --nav-bg-scrolled: rgb(244 241 234 / 0.92);
+  --sheet-bg: rgb(250 248 243 / 0.97);
+  --shadow-sheet: 0 28px 70px -22px rgb(20 19 17 / 0.38);
 
-  /* Glass: only where content passes behind it (nav, pills, player, sheets) ---- */
-  --glass-bg: rgb(255 255 255 / 0.8);
-  --nav-bg: rgb(247 248 250 / 0.78);
-  --nav-bg-scrolled: rgb(247 248 250 / 0.9);
-  --nav-edge: rgb(15 23 42 / 0.06);
-  --nav-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 8px 24px -12px rgb(15 23 42 / 0.18);
-  --sheet-bg: rgb(255 255 255 / 0.94);
-  --scrim: rgb(8 12 20 / 0.44);
-
-  /* Buttons ------------------------------------------------------------------ */
-  --btn-primary-top: #232830;
-  --btn-primary-bottom: #0b0d10;
-  --btn-primary-fg: #ffffff;
-  --btn-primary-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.22),
-    0 1px 2px rgb(11 13 16 / 0.28),
-    0 10px 22px -8px rgb(11 13 16 / 0.45);
-  --btn-ghost-bg: rgb(15 23 42 / 0.04);
-  --btn-ghost-bg-hover: rgb(15 23 42 / 0.08);
-  --btn-ghost-ring: rgb(15 23 42 / 0.1);
-  --btn-glass-bg: rgb(255 255 255 / 0.72);
-
-  /* Display sheen: the H1 darkens toward its baseline like brushed metal ------ */
-  --sheen-top: #0b0d10;
-  --sheen-bottom: #3b4352;
-
-  /* Pointer spotlight ------------------------------------------------------------ */
-  --spot-fill: rgb(2 132 199 / 0.09);
-  --spot-edge: rgb(2 132 199 / 0.5);
-
-  /* Studio light washes -------------------------------------------------------- */
-  --wash-hero:
-    radial-gradient(60% 52% at 50% -6%, #ffffff 0%, rgb(255 255 255 / 0) 100%),
-    radial-gradient(42% 42% at 92% 4%, rgb(2 132 199 / 0.11) 0%, rgb(2 132 199 / 0) 100%),
-    radial-gradient(36% 38% at 4% 30%, rgb(79 70 229 / 0.07) 0%, rgb(79 70 229 / 0) 100%);
-  --wash-projects:
-    radial-gradient(48% 38% at 100% 16%, rgb(2 132 199 / 0.08) 0%, rgb(2 132 199 / 0) 100%),
-    radial-gradient(44% 34% at 0% 72%, rgb(79 70 229 / 0.06) 0%, rgb(79 70 229 / 0) 100%);
-  --panel-night-bg:
-    radial-gradient(70% 90% at 88% 0%, rgb(56 189 248 / 0.24) 0%, rgb(56 189 248 / 0) 62%),
-    radial-gradient(64% 84% at 0% 100%, rgb(79 70 229 / 0.3) 0%, rgb(79 70 229 / 0) 66%),
-    linear-gradient(180deg, #0d1118 0%, #080b10 100%);
+  --btn-ghost-bg: rgb(20 19 17 / 0.035);
+  --btn-ghost-bg-hover: rgb(20 19 17 / 0.07);
+  --btn-ghost-ring: var(--hairline);
+  --btn-primary-top: #141311;
+  --btn-primary-bottom: #141311;
+  --btn-primary-fg: #f4f1ea;
 }
 
-/* Obsidian studio --------------------------------------------------------------- */
+/* Film charcoal ------------------------------------------------------------------ */
 .dark {
-  --paper: #06080c;
-  --elevated: #11151c;
-  --ink: #f3f5f8;
-  --muted: #94a3b8;
-  --hairline: #222934;
-  --accent: #38bdf8;
-  --accent-fg: #38bdf8;
-  --accent-2: #818cf8;
+  --paper: #0e0e0d;
+  --elevated: #161513;
+  --ink: #efece6;
+  --muted: #9d978e;
+  --hairline: #292622;
+  --accent: #d97757;
+  --accent-fg: #e28b6b;
+  --accent-2: #e28b6b;
+  --brass: #d4a359;
 
-  --surface: linear-gradient(180deg, #131822 0%, #0e121a 100%);
-  --surface-blur: none;
-  --surface-inset: rgb(255 255 255 / 0.04);
-  --surface-inset-ring: rgb(255 255 255 / 0.07);
-  --inset-edge: rgb(255 255 255 / 0.05);
+  --surface-inset: rgb(239 236 230 / 0.05);
+  --inset-edge: rgb(239 236 230 / 0.06);
 
-  --shadow-card:
-    inset 0 1px 0 rgb(255 255 255 / 0.08),
-    0 0 0 1px rgb(255 255 255 / 0.06),
-    0 14px 32px -14px rgb(0 0 0 / 0.65);
-  --shadow-card-hover:
-    inset 0 1px 0 rgb(255 255 255 / 0.12),
-    0 0 0 1px rgb(56 189 248 / 0.24),
-    0 22px 44px -16px rgb(0 0 0 / 0.75);
-  --shadow-glass:
-    inset 0 1px 0 rgb(255 255 255 / 0.1),
-    0 0 0 1px rgb(255 255 255 / 0.08),
-    0 14px 32px -12px rgb(0 0 0 / 0.6);
-  --shadow-sheet:
-    inset 0 1px 0 rgb(255 255 255 / 0.09),
-    0 0 0 1px rgb(255 255 255 / 0.09),
-    0 28px 72px -18px rgb(0 0 0 / 0.82);
+  --glass-bg: rgb(22 21 19 / 0.94);
+  --nav-bg: rgb(14 14 13 / 0);
+  --nav-bg-scrolled: rgb(14 14 13 / 0.9);
+  --sheet-bg: rgb(22 21 19 / 0.97);
+  --shadow-sheet: 0 30px 80px -24px rgb(0 0 0 / 0.85);
 
-  --glass-bg: rgb(17 21 28 / 0.82);
-  --nav-bg: rgb(6 8 12 / 0.74);
-  --nav-bg-scrolled: rgb(6 8 12 / 0.88);
-  --nav-edge: rgb(255 255 255 / 0.07);
-  --nav-shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 10px 28px -12px rgb(0 0 0 / 0.65);
-  --sheet-bg: rgb(13 17 24 / 0.94);
-  --scrim: rgb(2 4 8 / 0.62);
-
-  --btn-primary-top: #ffffff;
-  --btn-primary-bottom: #dde5ee;
-  --btn-primary-fg: #06080c;
-  --btn-primary-shadow:
-    inset 0 1px 0 #ffffff,
-    0 1px 2px rgb(0 0 0 / 0.4),
-    0 10px 28px -8px rgb(56 189 248 / 0.4);
-  --btn-ghost-bg: rgb(255 255 255 / 0.05);
-  --btn-ghost-bg-hover: rgb(255 255 255 / 0.1);
-  --btn-ghost-ring: rgb(255 255 255 / 0.1);
-  --btn-glass-bg: rgb(255 255 255 / 0.06);
-
-  --sheen-top: #ffffff;
-  --sheen-bottom: #8c9db5;
-
-  --spot-fill: rgb(56 189 248 / 0.11);
-  --spot-edge: rgb(125 211 252 / 0.55);
-
-  --wash-hero:
-    radial-gradient(58% 48% at 74% -8%, rgb(56 189 248 / 0.17) 0%, rgb(56 189 248 / 0) 100%),
-    radial-gradient(46% 44% at 6% 16%, rgb(59 91 219 / 0.2) 0%, rgb(59 91 219 / 0) 100%),
-    radial-gradient(60% 40% at 50% 100%, rgb(56 189 248 / 0.07) 0%, rgb(56 189 248 / 0) 100%);
-  --wash-projects:
-    radial-gradient(46% 36% at 96% 18%, rgb(56 189 248 / 0.12) 0%, rgb(56 189 248 / 0) 100%),
-    radial-gradient(44% 34% at 2% 72%, rgb(59 91 219 / 0.15) 0%, rgb(59 91 219 / 0) 100%);
-  --panel-night-bg:
-    radial-gradient(70% 90% at 88% 0%, rgb(56 189 248 / 0.22) 0%, rgb(56 189 248 / 0) 62%),
-    radial-gradient(64% 84% at 0% 100%, rgb(79 70 229 / 0.3) 0%, rgb(79 70 229 / 0) 66%),
-    linear-gradient(180deg, #121823 0%, #0a0e15 100%);
+  --btn-ghost-bg: rgb(239 236 230 / 0.05);
+  --btn-ghost-bg-hover: rgb(239 236 230 / 0.1);
+  --btn-primary-top: #efece6;
+  --btn-primary-bottom: #efece6;
+  --btn-primary-fg: #0e0e0d;
 }
 
-/* Reduced transparency: glass becomes solid, same layout, same depth cues */
+/* Reduced transparency: translucent chrome becomes solid, same layout. */
 @media (prefers-reduced-transparency: reduce) {
   :root,
   .dark {
-    --surface-blur: none;
     --glass-bg: var(--elevated);
-    --nav-bg: var(--paper);
     --nav-bg-scrolled: var(--paper);
     --sheet-bg: var(--elevated);
-    --btn-glass-bg: var(--elevated);
   }
 }
 
-/* Expose tokens as Tailwind colors: bg-paper, bg-elevated, text-ink, text-muted,
-   border-hairline, text-accent, text-accent-fg ... (reads live CSS vars => theme-aware) */
+/* The screening room is ALWAYS dark, even on the lightest page. Re-declaring the semantic tokens
+   means every text-ink / text-muted / border-hairline inside it inverts on its own. The same block
+   dresses the Screening Notes ticket and the closing panel. */
+.theatre-room,
+.site-dialog--ticket,
+.panel-dark,
+.panel-night {
+  color-scheme: dark;
+  --paper: #0c0b0a;
+  --elevated: #151311;
+  --ink: #f1ede6;
+  --muted: #a8a094;
+  --hairline: rgb(241 237 230 / 0.16);
+  --accent: #d97757;
+  --accent-fg: #e28b6b;
+  --accent-2: #e28b6b;
+  --brass: #d4a359;
+
+  --surface-inset: rgb(241 237 230 / 0.05);
+  --inset-edge: rgb(241 237 230 / 0.07);
+  --btn-ghost-bg: rgb(241 237 230 / 0.05);
+  --btn-ghost-bg-hover: rgb(241 237 230 / 0.1);
+  --btn-primary-top: #f1ede6;
+  --btn-primary-bottom: #f1ede6;
+  --btn-primary-fg: #0c0b0a;
+  color: var(--ink);
+}
+
+/* Expose tokens as Tailwind colors: bg-paper, text-ink, border-hairline, text-brass ...
+   `inline` makes them read the live CSS variables, so they follow the theme and the room. */
 @theme inline {
   --color-paper: var(--paper);
   --color-elevated: var(--elevated);
@@ -221,13 +159,15 @@
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
   --color-accent-2: var(--accent-2);
+  --color-brass: var(--brass);
+  --color-ivory: var(--ivory);
 }
 
 /* ---------------------------------------------------------------------------
    Base
    NOTE: never put overflow:hidden / overflow-x:hidden on html, body or <main>.
-   position: sticky (the full-screen MotionTrack showcase) breaks when an ancestor
-   becomes a scroll container. Use overflow-x: clip on individual leaf sections.
+   position: sticky (the full-screen MotionTrack showcase and the manifesto) breaks when
+   an ancestor becomes a scroll container. Use overflow-x: clip on individual leaf sections.
    --------------------------------------------------------------------------- */
 @layer base {
   html {
@@ -248,10 +188,12 @@
     color: var(--ink);
     font-family: var(--font-sans);
     font-size: 16px;
-    line-height: 1.6;
+    line-height: 1.65;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    /* Instrument Serif ships one weight: never fake a bold. */
+    font-synthesis-weight: none;
   }
 
   /* JetBrains Mono ships programming ligatures; "//" and "->" must stay literal. */
@@ -261,7 +203,7 @@
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--accent) 28%, transparent);
+    background: color-mix(in srgb, var(--accent) 26%, transparent);
     color: var(--ink);
   }
 
@@ -275,7 +217,7 @@
   }
   :is(a, button) {
     touch-action: manipulation;
-    -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 20%, transparent);
+    -webkit-tap-highlight-color: color-mix(in srgb, var(--accent) 18%, transparent);
   }
 }
 
@@ -287,17 +229,19 @@ html[data-scroll-locked] {
   overscroll-behavior: none;
 }
 
-/* Parked above the viewport until focused. Its shadow and blur are dropped while parked, or the
-   glass pill's long shadow would bleed back into view at the top edge. */
+/* Parked above the viewport until focused. */
+.skip-link {
+  transition: transform 260ms var(--ease-out-expo);
+}
 .skip-link:not(:focus) {
   transform: translateY(calc(-100% - 1rem));
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 /* ---------------------------------------------------------------------------
-   Modals: frosted sheets (Modal.tsx owns the markup: .site-dialog, --drawer, --palette)
+   Modals — Modal.tsx owns the markup: .site-dialog + --drawer | --palette | --ticket.
+   Each kind has a matched enter and exit keyframe. Modal.tsx unmounts on the exit
+   keyframe's animationend (with a timer as a backstop), so the names and durations
+   below are load-bearing: drawer 320ms, palette 180ms, ticket 220ms.
    --------------------------------------------------------------------------- */
 .site-dialog {
   position: fixed;
@@ -309,130 +253,285 @@ html[data-scroll-locked] {
   background: var(--sheet-bg);
   color: var(--ink);
   box-shadow: var(--shadow-sheet);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
+  /* The one place a sheet is allowed to blur what is behind it: light, and only while open. */
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   will-change: transform, opacity;
 }
-
-.site-dialog::backdrop {
-  background: var(--scrim);
-  animation: backdrop-in 280ms var(--ease-out-expo) both;
+@media (prefers-reduced-transparency: reduce) {
+  .site-dialog {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
+/* ::backdrop may not inherit custom properties in every engine, so its colours are literal. */
+.site-dialog::backdrop {
+  background: rgb(20 19 17 / 0.46);
+  animation: backdrop-in 280ms var(--ease-out-expo) both;
+}
+.dark .site-dialog::backdrop {
+  background: rgb(4 4 3 / 0.68);
+}
 .site-dialog[data-closing='true']::backdrop {
   animation: backdrop-out 260ms var(--ease-out-expo) both;
 }
-
 .site-dialog--palette[data-closing='true']::backdrop {
   animation-duration: 180ms;
 }
 
-/* A floating sheet, inset from the edges like a macOS panel: fully rounded, never flush. */
+/* Drawer: a flush page that slides in from the right edge, like turning to the case study. */
 .site-dialog--drawer {
-  inset: 0.5rem 0.5rem 0.5rem auto;
+  inset: 0 0 0 auto;
   margin: 0;
-  width: calc(100% - 1rem);
-  height: calc(100dvh - 1rem);
-  border-radius: 1.5rem;
+  width: min(100%, 46rem);
+  height: 100dvh;
+  border-left: 1px solid var(--hairline);
+  box-shadow: -28px 0 60px -34px rgb(20 19 17 / 0.4);
   animation: drawer-enter 440ms var(--ease-sheet) both;
 }
 .site-dialog--drawer[data-closing='true'] {
   pointer-events: none;
   animation: drawer-exit 320ms var(--ease-sheet) both;
 }
-@media (min-width: 40rem) {
-  .site-dialog--drawer {
-    inset: 0.75rem 0.75rem 0.75rem auto;
-    width: min(calc(100% - 1.5rem), 42rem);
-    height: calc(100dvh - 1.5rem);
-    border-radius: 1.75rem;
-  }
-}
 
 .site-dialog--palette {
   --dialog-top: min(11dvh, 6rem);
   inset: var(--dialog-top) 0 auto;
   margin: 0 auto;
-  width: min(calc(100% - 2rem), 36rem);
+  width: min(calc(100% - 2rem), 38rem);
   max-height: calc(100dvh - var(--dialog-top) - 1rem);
   overflow: auto;
-  border-radius: 1.25rem;
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0 1px var(--hairline), var(--shadow-sheet);
   animation: palette-enter 240ms var(--ease-out-expo) both;
 }
 .site-dialog--palette[data-closing='true'] {
   pointer-events: none;
   animation: palette-exit 180ms var(--ease-out-expo) both;
 }
-
 .site-dialog--palette > div {
   max-height: calc(100dvh - var(--dialog-top) - 1rem - 2px);
 }
 
+/* Ticket: the Screening Notes. Centered, always film charcoal, with true half-circle notches
+   punched out of both edges at the perforation (--stub-h must equal the stub header height
+   in FilmModal). Solid on purpose: nothing here blurs what is behind it. */
+.site-dialog--ticket {
+  --stub-h: 3.5rem;
+  --notch: 0.6rem;
+  --notch-cut: radial-gradient(circle at 0 var(--stub-h), #0000 var(--notch), #000 calc(var(--notch) + 0.5px));
+  --notch-cut-end: radial-gradient(circle at 100% var(--stub-h), #0000 var(--notch), #000 calc(var(--notch) + 0.5px));
+  inset: 0;
+  margin: auto;
+  width: min(calc(100% - 1.5rem), 56rem);
+  height: fit-content;
+  max-height: calc(100dvh - 1.5rem);
+  border-radius: 0.875rem;
+  background: #131210;
+  box-shadow: inset 0 0 0 1px rgb(241 237 230 / 0.11);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  -webkit-mask: var(--notch-cut) left / 51% 100% no-repeat, var(--notch-cut-end) right / 51% 100% no-repeat;
+  mask: var(--notch-cut) left / 51% 100% no-repeat, var(--notch-cut-end) right / 51% 100% no-repeat;
+  animation: ticket-enter 360ms var(--ease-out-expo) both;
+}
+.site-dialog--ticket::backdrop,
+.dark .site-dialog--ticket::backdrop {
+  background: rgb(6 5 4 / 0.82);
+}
+.site-dialog--ticket[data-closing='true'] {
+  pointer-events: none;
+  animation: ticket-exit 220ms var(--ease-out-expo) both;
+}
+.site-dialog--ticket[data-closing='true']::backdrop {
+  animation-duration: 220ms;
+}
+
 @keyframes drawer-enter {
-  from { transform: translate3d(calc(100% + 1.5rem), 0, 0) scale(0.985); opacity: 0.85; }
+  from { transform: translate3d(calc(100% + 4rem), 0, 0); }
 }
-
 @keyframes drawer-exit {
-  to { transform: translate3d(calc(100% + 1.5rem), 0, 0) scale(0.985); opacity: 0; }
+  to { transform: translate3d(calc(100% + 4rem), 0, 0); }
 }
-
 @keyframes palette-enter {
   from { transform: translate3d(0, -0.75rem, 0) scale(0.97); opacity: 0; }
 }
-
 @keyframes palette-exit {
   to { transform: translate3d(0, -0.5rem, 0) scale(0.96); opacity: 0; }
 }
-
+@keyframes ticket-enter {
+  from { transform: translate3d(0, 1.25rem, 0) scale(0.955); opacity: 0; }
+}
+@keyframes ticket-exit {
+  to { transform: translate3d(0, 0.5rem, 0) scale(0.97); opacity: 0; }
+}
 @keyframes backdrop-in {
   from { opacity: 0; }
 }
-
 @keyframes backdrop-out {
   to { opacity: 0; }
-}
-
-/* ---------------------------------------------------------------------------
-   CJK optical balance
-   Han glyphs fill the full em-box: they need no negative tracking, more
-   leading, a touch more size for mono labels, and Latin/Han auto-spacing.
-   --------------------------------------------------------------------------- */
-html[lang='zh-CN'] {
-  --tracking-title: 0em;
-  --tracking-label: 0.04em;
-  --text-meta: 0.8125rem;
-  text-autospace: normal;
-}
-html[lang='zh-CN'] :is(h2, h3, h4) {
-  letter-spacing: 0;
-  line-height: 1.28;
-}
-html[lang='zh-CN'] .leading-relaxed {
-  line-height: 1.8;
-}
-html[lang='zh-CN'] .leading-snug {
-  line-height: 1.5;
-}
-html[lang='zh-CN'] .text-lead {
-  line-height: 1.5;
 }
 
 /* ---------------------------------------------------------------------------
    Components
    --------------------------------------------------------------------------- */
 @layer components {
-  /* Section header: a large title with a quiet one-line lead beneath it. */
-  .section-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 1rem 2rem;
-    margin-bottom: clamp(2rem, 1.25rem + 3vw, 3.5rem);
+  /* ---- Header ------------------------------------------------------------------
+     At the top of the page the bar is transparent so the opening title has the whole sheet.
+     Once the page moves it becomes paper with a hairline and a light 12px blur. The strip is
+     ~60px tall, so the blur costs next to nothing. */
+  .nav-bar {
+    background: var(--nav-bg);
+    box-shadow: 0 1px 0 transparent;
+    transition: background-color 280ms var(--ease-out-expo), box-shadow 280ms var(--ease-out-expo);
+  }
+  [data-scrolled='true'] > .nav-bar {
+    background: var(--nav-bg-scrolled);
+    box-shadow: 0 1px 0 var(--hairline);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    [data-scrolled='true'] > .nav-bar {
+      background: var(--paper);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 
-  /* Index + category label for cards and the drawer: mono, sentence case, hanging index.
-     The index is decorative (generated content, hidden from assistive tech via the empty alt). */
+  .nav-btn {
+    display: inline-flex;
+    height: 2.25rem;
+    min-width: 2.25rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border-radius: 9999px;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--muted);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--hairline);
+    transition: color 200ms, background-color 200ms, box-shadow 200ms;
+  }
+  .nav-btn:hover {
+    color: var(--ink);
+    background: var(--btn-ghost-bg);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 38%, var(--hairline));
+  }
+
+  /* ---- Buttons ---------------------------------------------------------------- */
+  .btn {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    overflow: hidden;
+    border-radius: 9999px;
+    padding: 0 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    transition: color 320ms var(--ease-out-expo), box-shadow 320ms var(--ease-out-expo), transform 160ms;
+  }
+  .btn:active {
+    transform: scale(0.98);
+  }
+  /* Outline pill: a matte fill rises from the baseline on hover, like ink taking to paper. */
+  .btn-outline,
+  .btn-glass {
+    color: var(--ink);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 78%, transparent);
+  }
+  .btn-outline::before,
+  .btn-glass::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--ink);
+    transform: translateY(101%);
+    transition: transform 460ms var(--ease-out-expo);
+  }
+  @media (hover: hover) {
+    .btn-outline:hover,
+    .btn-glass:hover {
+      color: var(--paper);
+    }
+    .btn-outline:hover::before,
+    .btn-glass:hover::before {
+      transform: translateY(0);
+    }
+  }
+  .btn-outline:focus-visible,
+  .btn-glass:focus-visible {
+    color: var(--paper);
+  }
+  .btn-outline:focus-visible::before,
+  .btn-glass:focus-visible::before {
+    transform: translateY(0);
+  }
+  .btn-primary {
+    color: var(--btn-primary-fg);
+    background: var(--btn-primary-top);
+    box-shadow: inset 0 0 0 1px var(--btn-primary-top);
+  }
+  @media (hover: hover) {
+    .btn-primary:hover {
+      background: var(--accent-fg);
+      box-shadow: inset 0 0 0 1px var(--accent-fg);
+      /* paper-on-accent clears AA in light (6.5:1), dark (7.5:1) and the theatre */
+      color: var(--paper);
+    }
+  }
+
+  /* ---- Text link: a quiet hairline that a vermilion rule sweeps across (transform only) ---- */
+  .link-rule,
+  .link-sweep {
+    position: relative;
+    display: inline-block;
+    padding-block: 0.12em;
+  }
+  .link-rule::before,
+  .link-rule::after,
+  .link-sweep::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1px;
+  }
+  .link-rule::before {
+    background: currentColor;
+    opacity: 0.3;
+  }
+  .link-rule::after,
+  .link-sweep::after {
+    background: var(--accent-fg);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 520ms var(--ease-out-expo);
+  }
+  .link-rule:focus-visible::after,
+  .link-sweep:focus-visible::after {
+    transform: scaleX(1);
+  }
+  @media (hover: hover) {
+    .link-rule:hover::after,
+    .link-sweep:hover::after {
+      transform: scaleX(1);
+    }
+  }
+
+  /* ---- Small shared primitives (also used by the 3D chapters and the palette) ---- */
   .kicker {
     display: block;
     font-family: var(--font-mono);
@@ -459,7 +558,7 @@ html[lang='zh-CN'] .text-lead {
     width: var(--kicker-indent);
     text-indent: 0;
     font-variant-numeric: tabular-nums;
-    background: linear-gradient(color-mix(in srgb, var(--accent) 55%, transparent) 0 0) right 0.75rem center / 1.75rem 1px no-repeat;
+    background: linear-gradient(color-mix(in srgb, var(--muted) 60%, transparent) 0 0) right 0.75rem center / 1.75rem 1px no-repeat;
   }
   .kicker--quiet {
     color: var(--muted);
@@ -468,119 +567,6 @@ html[lang='zh-CN'] .text-lead {
     color: var(--accent-fg);
   }
 
-  /* ---- Surfaces: lit from above, lifted by layered ambient shadow ---- */
-  .surface {
-    background: var(--surface);
-    box-shadow: var(--shadow-card);
-    -webkit-backdrop-filter: var(--surface-blur);
-    backdrop-filter: var(--surface-blur);
-    transition: box-shadow 520ms var(--ease-out-expo);
-  }
-  @media (hover: hover) {
-    .surface--lift:hover {
-      box-shadow: var(--shadow-card-hover);
-    }
-  }
-  .surface--lift:has(:focus-visible) {
-    box-shadow: var(--shadow-card-hover);
-  }
-
-  /* A surface that already sits inside a frosted sheet: its own blur would only blur the sheet. */
-  .surface--flat {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  /* Frosted micro-cell: recessed into its card, never competing with it */
-  .surface-inset {
-    background: var(--surface-inset);
-    box-shadow:
-      inset 0 0 0 1px var(--surface-inset-ring),
-      inset 0 1px 0 var(--inset-edge);
-  }
-
-  .glass {
-    background: var(--glass-bg);
-    box-shadow: var(--shadow-glass);
-    -webkit-backdrop-filter: blur(12px) saturate(1.3);
-    backdrop-filter: blur(12px) saturate(1.3);
-  }
-
-  /* ---- Navigation bar: the frosted layer is a sibling of the menu, so the menu's own
-     glass still sees the page behind it (nested backdrop filters would not). ---- */
-  .nav-glass {
-    background: var(--nav-bg);
-    box-shadow: 0 1px 0 var(--nav-edge);
-    -webkit-backdrop-filter: blur(14px) saturate(1.4);
-    backdrop-filter: blur(14px) saturate(1.4);
-    transition: background-color 280ms var(--ease-out-expo), box-shadow 280ms var(--ease-out-expo);
-  }
-  [data-scrolled='true'] > .nav-glass {
-    background: var(--nav-bg-scrolled);
-    box-shadow: 0 1px 0 var(--nav-edge), var(--nav-shadow);
-  }
-
-  .nav-btn {
-    display: inline-flex;
-    height: 2.25rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    padding: 0 0.625rem;
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: var(--muted);
-    background: var(--btn-ghost-bg);
-    box-shadow: inset 0 0 0 1px var(--btn-ghost-ring);
-    transition: color 200ms, background-color 200ms;
-  }
-  .nav-btn:hover {
-    color: var(--ink);
-    background: var(--btn-ghost-bg-hover);
-  }
-
-  /* ---- Buttons ---- */
-  .btn {
-    display: inline-flex;
-    height: 2.75rem;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    border-radius: 9999px;
-    padding: 0 1.25rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    white-space: nowrap;
-    transition: box-shadow 320ms var(--ease-out-expo), background-color 200ms, color 200ms;
-  }
-  .btn-primary {
-    color: var(--btn-primary-fg);
-    background: linear-gradient(180deg, var(--btn-primary-top) 0%, var(--btn-primary-bottom) 100%);
-    box-shadow: var(--btn-primary-shadow);
-  }
-  .btn-primary:hover {
-    box-shadow:
-      var(--btn-primary-shadow),
-      0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent),
-      0 14px 34px -8px color-mix(in srgb, var(--accent) 55%, transparent);
-  }
-  .btn-glass {
-    color: var(--ink);
-    background: var(--btn-glass-bg);
-    box-shadow:
-      inset 0 1px 0 var(--inset-edge),
-      inset 0 0 0 1px var(--btn-ghost-ring),
-      0 1px 2px rgb(15 23 42 / 0.05);
-  }
-  .btn-glass:hover {
-    background: var(--btn-ghost-bg-hover);
-    box-shadow:
-      inset 0 1px 0 var(--inset-edge),
-      inset 0 0 0 1px color-mix(in srgb, var(--ink) 24%, transparent),
-      0 6px 18px -8px rgb(15 23 42 / 0.25);
-  }
-
-  /* ---- Chips ---- */
   .chip {
     display: inline-flex;
     align-items: center;
@@ -593,34 +579,49 @@ html[lang='zh-CN'] .text-lead {
     background: var(--surface-inset);
     box-shadow: inset 0 0 0 1px var(--surface-inset-ring);
   }
-  /* Skill pills are tactile: they lift and take on a little of the accent when touched. */
   .chip--skill {
     color: var(--ink);
-    transition:
-      transform 420ms var(--ease-out-expo),
-      background-color 260ms,
-      box-shadow 260ms;
-  }
-  @media (hover: hover) {
-    .chip--skill:hover {
-      transform: translateY(-1px);
-      background: color-mix(in srgb, var(--accent) 12%, var(--elevated));
-      box-shadow:
-        inset 0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent),
-        0 6px 18px -8px color-mix(in srgb, var(--accent) 70%, transparent);
-    }
   }
 
-  /* Small tactile key cap for keyboard hints */
   .keycap {
     padding: 0.0625rem 0.4rem;
-    border-radius: 0.375rem;
+    border-radius: 0.25rem;
     background: var(--btn-ghost-bg);
-    box-shadow:
-      inset 0 0 0 1px var(--btn-ghost-ring),
-      0 1px 0 var(--btn-ghost-ring);
+    box-shadow: inset 0 0 0 1px var(--hairline), 0 1px 0 var(--hairline);
     font-family: var(--font-mono);
     font-size: 0.6875rem;
+    color: var(--ink);
+  }
+
+  /* Matte surfaces. No blur: these sit over scrolling content and WebGL. */
+  .glass {
+    background: var(--glass-bg);
+    box-shadow: inset 0 0 0 1px var(--hairline);
+  }
+  .surface {
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--hairline);
+    transition: box-shadow 320ms var(--ease-out-expo);
+  }
+  @media (hover: hover) {
+    .surface--lift:hover {
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 34%, var(--hairline));
+    }
+  }
+  .surface--lift:has(:focus-visible) {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 34%, var(--hairline));
+  }
+  .surface--flat {
+    box-shadow: 0 0 0 1px var(--hairline);
+  }
+  .surface-inset {
+    background: var(--surface-inset);
+    box-shadow: inset 0 0 0 1px var(--surface-inset-ring);
+  }
+  .spotlight {
+    isolation: isolate;
+  }
+  .display-sheen {
     color: var(--ink);
   }
 
@@ -636,144 +637,105 @@ html[lang='zh-CN'] .text-lead {
   }
   .card-link:focus-visible::after {
     outline: 2px solid var(--accent-fg);
-    outline-offset: -3px;
+    outline-offset: 4px;
   }
 
-  /* Underline that draws in from the left (transform only) */
-  .link-sweep {
-    position: relative;
+  /* Copy confirmation: a Dynamic-Island pill, warm charcoal in both themes. Solid on purpose. */
+  .island {
+    color: #f1ede6;
+    background: #171513;
+    box-shadow: inset 0 0 0 1px rgb(241 237 230 / 0.13), 0 14px 34px -12px rgb(0 0 0 / 0.55);
   }
-  .link-sweep::after {
+
+  /* ---- Opening title ------------------------------------------------------------ */
+  /* A single tick travels down the hairline three times, then rests (WCAG 2.2.2: under 5s). */
+  .hero-tick {
+    animation: tick-fall 1.6s var(--ease-in-out-soft) 1.5s 3 both;
+  }
+
+  /* ---- Project plate: a framed print, hairline outside and a paper mat inside ---- */
+  .plate {
+    border: 1px solid var(--hairline);
+    background: var(--elevated);
+    padding: 0.5rem;
+  }
+
+  /* ---- The Theatre ---------------------------------------------------------------
+     Warm tungsten only: a pool of light where the screen would be, and a faint projector cone.
+     Both are static backgrounds, so they cost nothing while scrolling. */
+  .theatre-room {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--paper);
+    border-block: 1px solid rgb(241 237 230 / 0.07);
+  }
+  .theatre-room::before,
+  .theatre-room::after {
     content: '';
     position: absolute;
-    inset-inline: 0;
-    bottom: -0.08em;
-    height: max(1px, 0.045em);
-    background: currentColor;
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 460ms var(--ease-out-expo);
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
   }
-  .link-sweep:focus-visible::after {
-    transform: scaleX(1);
+  .theatre-room::before {
+    background:
+      radial-gradient(64% 34% at 50% 0%, rgb(212 163 89 / 0.16) 0%, rgb(212 163 89 / 0.055) 46%, transparent 100%),
+      radial-gradient(90% 40% at 50% 100%, rgb(0 0 0 / 0.5) 0%, transparent 100%);
   }
-  @media (hover: hover) {
-    .link-sweep:hover::after {
-      transform: scaleX(1);
-    }
+  .theatre-room::after {
+    background: conic-gradient(from 180deg at 50% -3%, rgb(212 163 89 / 0.085) 0deg, transparent 24deg, transparent 336deg, rgb(212 163 89 / 0.085) 360deg);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 46%);
+    mask-image: linear-gradient(to bottom, #000 0%, transparent 46%);
   }
 
-  /* ---- Pointer spotlight: a soft glow plus a lit edge that follow the cursor.
-     --mx / --my are written by the card on pointermove (no React re-render). ---- */
-  .spotlight {
-    --mx: 50%;
-    --my: 0%;
-    isolation: isolate;
+  /* Poster: the frame leans toward the pointer (inline transform from TheatreSection, written
+     straight to the DOM with no React render) and a diagonal gloss slides across it.
+     Everything animated here is transform or opacity. */
+  .poster-frame {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 2 / 3;
+    border-radius: 3px;
+    background: #1a1815;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 34px 44px -30px rgb(0 0 0 / 0.95);
+    transform: perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1);
+    transition: transform 650ms var(--ease-out-expo);
+    will-change: transform;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
   }
-  .spotlight::before,
-  .spotlight::after {
+  .poster-surface[data-tilting='true'] .poster-frame {
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+  .poster-frame::after {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
     pointer-events: none;
+  }
+  .poster-sheen {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -75%;
+    right: -75%;
     opacity: 0;
-    transition: opacity 500ms var(--ease-out-expo);
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 43%, rgb(255 244 224 / 0.12) 48.5%, rgb(255 244 224 / 0.22) 50%, rgb(255 244 224 / 0.06) 55%, transparent 62%);
+    transition: opacity 420ms var(--ease-out-expo);
   }
-  .spotlight::before {
-    z-index: -1;
-    background: radial-gradient(560px circle at var(--mx) var(--my), var(--spot-fill), transparent 62%);
+  .poster-surface[data-tilting='true'] .poster-sheen,
+  .film-card:has(:focus-visible) .poster-sheen {
+    opacity: 1;
   }
-  .spotlight::after {
-    z-index: 3;
-    padding: 1px;
-    background: radial-gradient(300px circle at var(--mx) var(--my), var(--spot-edge), transparent 70%);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .spotlight:hover::before,
-    .spotlight:hover::after {
-      opacity: 1;
-    }
+  .film-card:has(:focus-visible) .poster-frame {
+    transform: perspective(900px) rotateX(0deg) rotateY(0deg) scale3d(1.02, 1.02, 1);
   }
 
-  /* ---- Display sheen: tight, sculpted, a little lit from above ---- */
-  .display-sheen {
-    color: var(--ink);
-  }
-  @supports ((-webkit-background-clip: text) or (background-clip: text)) {
-    .display-sheen {
-      background-image: linear-gradient(180deg, var(--sheen-top) 0%, var(--sheen-bottom) 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-  }
-  @media (forced-colors: active) {
-    .display-sheen {
-      background: none;
-      -webkit-text-fill-color: currentColor;
-    }
-  }
-
-  /* ---- Studio light: soft washes behind sections (decorative, never interactive) ---- */
-  .wash-hero {
-    background: var(--wash-hero);
-    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 62%, transparent 100%);
-  }
-  .wash-projects {
-    background: var(--wash-projects);
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
-  }
-
-  /* A dark editorial panel: re-declares the colour tokens, so every text-ink / text-muted /
-     border-hairline inside it inverts on its own. */
-  .panel-night {
-    --ink: #f3f5f8;
-    --muted: #a9b4c5;
-    --hairline: rgb(255 255 255 / 0.12);
-    --accent: #38bdf8;
-    --accent-fg: #7dd3fc;
-    --elevated: #151a23;
-    --btn-glass-bg: rgb(255 255 255 / 0.07);
-    --btn-ghost-bg: rgb(255 255 255 / 0.06);
-    --btn-ghost-bg-hover: rgb(255 255 255 / 0.12);
-    --btn-ghost-ring: rgb(255 255 255 / 0.14);
-    --inset-edge: rgb(255 255 255 / 0.08);
-    --btn-primary-top: #ffffff;
-    --btn-primary-bottom: #dde5ee;
-    --btn-primary-fg: #06080c;
-    --btn-primary-shadow:
-      inset 0 1px 0 #ffffff,
-      0 1px 2px rgb(0 0 0 / 0.4),
-      0 10px 28px -8px rgb(56 189 248 / 0.4);
-    color: var(--ink);
-    background: var(--panel-night-bg);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      0 0 0 1px rgb(255 255 255 / 0.08),
-      0 24px 60px -20px rgb(8 12 20 / 0.55),
-      0 48px 110px -40px rgb(8 12 20 / 0.6);
-  }
-
-  /* Dynamic-Island pill: always near-black glass, in both themes */
-  .island {
-    color: #f5f7fa;
-    background: rgb(10 12 16 / 0.84);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.12),
-      0 0 0 1px rgb(255 255 255 / 0.1),
-      0 4px 12px -2px rgb(0 0 0 / 0.3),
-      0 18px 44px -10px rgb(0 0 0 / 0.55);
-    -webkit-backdrop-filter: blur(24px) saturate(1.8);
-    backdrop-filter: blur(24px) saturate(1.8);
-  }
-
-  /* ---- Video player: scrub bar. White-on-glass in both themes; the thumb appears on touch. ---- */
+  /* ---- Video scrub bar: ivory on charcoal in both themes; the thumb appears on touch ---- */
   .scrubber {
     --p: 0%;
     display: block;
@@ -786,44 +748,44 @@ html[lang='zh-CN'] .text-lead {
     appearance: none;
   }
   .scrubber:focus-visible {
-    outline-color: #7dd3fc;
+    outline-color: #e28b6b;
     outline-offset: 1px;
     border-radius: 9999px;
   }
   .scrubber::-webkit-slider-runnable-track {
-    height: 4px;
+    height: 3px;
     border-radius: 9999px;
-    background: linear-gradient(to right, #fff var(--p), rgb(255 255 255 / 0.28) var(--p));
+    background: linear-gradient(to right, #f1ede6 var(--p), rgb(241 237 230 / 0.26) var(--p));
   }
   .scrubber::-moz-range-track {
-    height: 4px;
+    height: 3px;
     border-radius: 9999px;
-    background: rgb(255 255 255 / 0.28);
+    background: rgb(241 237 230 / 0.26);
   }
   .scrubber::-moz-range-progress {
-    height: 4px;
+    height: 3px;
     border-radius: 9999px;
-    background: #fff;
+    background: #f1ede6;
   }
   .scrubber::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 14px;
-    height: 14px;
+    width: 13px;
+    height: 13px;
     margin-top: -5px;
     border: 0;
     border-radius: 9999px;
-    background: #fff;
+    background: #f1ede6;
     box-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
     transform: scale(0);
     transition: transform 220ms var(--ease-out-expo);
   }
   .scrubber::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
+    width: 13px;
+    height: 13px;
     border: 0;
     border-radius: 9999px;
-    background: #fff;
+    background: #f1ede6;
     box-shadow: 0 1px 6px rgb(0 0 0 / 0.5);
     transform: scale(0);
     transition: transform 220ms var(--ease-out-expo);
@@ -851,13 +813,15 @@ html[lang='zh-CN'] .text-lead {
 /* ---------------------------------------------------------------------------
    Layout helpers
    --------------------------------------------------------------------------- */
-.mask-fade-b {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
+/* Legacy layout helpers the 3D chapters may still reach for. Layout only. */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-bottom: clamp(2rem, 1.25rem + 3vw, 3.5rem);
 }
-
-/* Metric cards: two columns on phones (an odd last card takes the full row), a 3 + 2 rhythm on
-   tablets, one single row from lg up. */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -893,24 +857,31 @@ html[lang='zh-CN'] .text-lead {
     grid-column: auto;
   }
 }
+.mask-fade-b {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
+}
 
 /* Availability dot: two soft pulses (< 5s, WCAG 2.2.2), then still. */
 .status-ping {
   animation: status-ping 1.9s var(--ease-out-expo) 1.1s 2 both;
 }
 @keyframes status-ping {
-  from { transform: scale(1); opacity: 0.55; }
-  to { transform: scale(3.4); opacity: 0; }
+  from { transform: scale(1); opacity: 0.5; }
+  to { transform: scale(3.2); opacity: 0; }
 }
 
-/* Showcase placeholder while the 3D chapter loads: a slow sheen across a quiet stage */
+@keyframes tick-fall {
+  0% { transform: translateY(-100%); }
+  72%, 100% { transform: translateY(300%); }
+}
+
+/* Showcase placeholder while the 3D chapter loads: bone paper and a slow pass of light */
 .stage-skeleton {
-  background:
-    radial-gradient(60% 50% at 50% 38%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 100%),
-    var(--paper);
+  background: var(--paper);
 }
 .stage-skeleton__sheen {
-  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ink) 7%, transparent) 50%, transparent 70%);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ink) 5%, transparent) 50%, transparent 70%);
   background-size: 220% 100%;
   animation: skeleton-sheen 2.4s var(--ease-sheet) infinite;
 }
@@ -923,7 +894,7 @@ html[lang='zh-CN'] .text-lead {
   outline-offset: -4px;
 }
 
-/* Slim, quiet scrollbars for the drawer and the command palette */
+/* Slim, quiet scrollbars for the drawer, the ticket and the command palette */
 .scrollbar-quiet {
   scrollbar-width: thin;
   scrollbar-color: var(--hairline) transparent;
@@ -954,11 +925,5 @@ html.theme-switching *::after {
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
-  }
-
-  /* Scroll reveals only ever shift position; with reduced motion they must not hold
-     content offset until they trigger and then jump. */
-  [data-reveal] {
-    transform: none !important;
   }
 }

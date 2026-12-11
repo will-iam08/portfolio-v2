@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
-import type { AnimationEvent, KeyboardEvent, ReactNode } from 'react'
+import type { AnimationEvent, KeyboardEvent, ReactNode, SyntheticEvent } from 'react'
 
-const tabbable = 'a[href], button, input, [tabindex]'
+const tabbable = 'a[href], button, input, select, textarea, video[controls], [tabindex]'
+const exitFallback = { drawer: 380, palette: 240, ticket: 280 }
 
 export function Modal({ kind, titleId, closing = false, onClose, onExited, children }: {
-  kind: 'drawer' | 'palette'
+  kind: 'drawer' | 'palette' | 'ticket'
   titleId: string
   closing?: boolean
   onClose: () => void
@@ -47,8 +48,7 @@ export function Modal({ kind, titleId, closing = false, onClose, onExited, child
       return
     }
     // Fallback timer guarantees unmount even if an animation is interrupted or skipped.
-    const fallbackMs = kind === 'drawer' ? 380 : 240
-    const timer = window.setTimeout(finishExit, fallbackMs)
+    const timer = window.setTimeout(finishExit, exitFallback[kind])
     return () => window.clearTimeout(timer)
   }, [closing, kind, finishExit])
 
@@ -56,14 +56,15 @@ export function Modal({ kind, titleId, closing = false, onClose, onExited, child
     if (
       closing
       && event.target === event.currentTarget
-      && (event.animationName === 'drawer-exit' || event.animationName === 'palette-exit')
+      && event.animationName === `${kind}-exit`
     ) {
       finishExit()
     }
   }
 
-  function handleDialogClose() {
-    if (!unmountingRef.current) finishExit()
+  function handleDialogClose(event: SyntheticEvent<HTMLDialogElement>) {
+    // A queued close event can arrive after Strict Mode has reopened the dialog.
+    if (!unmountingRef.current && !event.currentTarget.open) finishExit()
   }
 
   function cycleFocus(event: KeyboardEvent<HTMLDialogElement>) {

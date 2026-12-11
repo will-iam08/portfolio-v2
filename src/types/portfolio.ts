@@ -1,26 +1,18 @@
-export type Locale = 'en' | 'zh'
 export type Theme = 'light' | 'dark'
 
-export type LocalizedText = {
-  en: string
-  zh: string
-}
-
-export type DisplayText = string | LocalizedText
-
 export type SkillGroup = {
-  label: LocalizedText
-  items: DisplayText[]
+  label: string
+  items: string[]
 }
 
 export type StatItem = {
-  value: DisplayText
-  label: LocalizedText
+  value: string
+  label: string
 }
 
 export type ProjectLink = {
   kind: 'github' | 'live' | 'demo' | 'doc'
-  label: LocalizedText
+  label: string
   href: string
 }
 
@@ -29,34 +21,72 @@ export type ProjectMedia = {
   videoWebm?: string
   poster: string
   duration: string
-  caption: LocalizedText
+  caption: string
 }
 
 export type Project = {
   id: string
   index: string
-  category: LocalizedText
-  title: LocalizedText
-  shortTitle: LocalizedText
-  tagline: LocalizedText
-  summary: LocalizedText
-  role: LocalizedText
-  period: LocalizedText
-  highlights: LocalizedText[]
-  stack: DisplayText[]
+  category: string
+  title: string
+  shortTitle: string
+  tagline: string
+  summary: string
+  role: string
+  period: string
+  highlights: string[]
+  stack: string[]
   metrics: StatItem[]
   links: ProjectLink[]
   media?: ProjectMedia
   featured?: boolean
 }
 
+export type ExperienceItem = {
+  id: string
+  organization: string
+  role: string
+  period: string
+  location: string
+  summary: string
+  highlights: string[]
+  stack: string[]
+  links?: ProjectLink[]
+}
+
+export type Film = {
+  id: string
+  rank: '01' | '02' | '03' | '2026'
+  badge: string
+  isLifetimeTop3: boolean
+  title: string
+  year: number
+  director: string
+  runtime: string
+  poster: string
+  pullQuote: string
+  thoughts: string
+  tags: string[]
+}
+
+export type ManifestoBeat = {
+  id: string
+  index: string
+  kicker: string
+  headline: string
+  emphasis: string
+  body: string
+  stats?: StatItem[]
+}
+
 export type Profile = {
-  name: LocalizedText
-  school: LocalizedText
-  program: LocalizedText
-  headline: LocalizedText
-  bio: LocalizedText
-  location: LocalizedText
+  name: string
+  school: string
+  program: string
+  shortRole: string
+  headline: string
+  bio: string
+  location: string
   githubUser: string
   githubUrl: string
   linkedinUrl: string
@@ -69,27 +99,17 @@ export type Profile = {
 
 export type HobbyActivity = {
   id: string
-  label: LocalizedText
-  note: LocalizedText
-}
-
-export type Hobbies = {
-  label: LocalizedText
-  movie: {
-    title: string
-    year: number
-    note: LocalizedText
-  }
-  activities: HobbyActivity[]
+  label: string
+  note: string
 }
 
 export type ShowcaseBeat = {
   id: string
   index: string
-  kicker: LocalizedText
-  title: LocalizedText
-  body: LocalizedText
-  telemetryLabel: LocalizedText
-  telemetryValue: DisplayText
-  chips: DisplayText[]
+  kicker: string
+  title: string
+  body: string
+  telemetryLabel: string
+  telemetryValue: string
+  chips: string[]
 }

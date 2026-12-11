@@ -1,26 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
-import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react'
+import { useInView } from 'motion/react'
 import { ArrowRight } from 'lucide-react'
-import { t } from '@/data/portfolio'
 import { ProjectVideoPreview } from '@/components/ProjectVideoPreview'
-import type { Locale, Project } from '@/types/portfolio'
+import type { Project } from '@/types/portfolio'
 
 type ProjectsSectionProps = {
-  locale: Locale
   projects: Project[]
   onSelectProject: (project: Project) => void
   /** True while a dialog covers the page, so previews rest instead of playing behind it. */
   paused?: boolean
 }
 
-const EASE = [0.22, 1, 0.36, 1] as const
-// Critically damped springs: crisp arrival, no wobble.
-const SPRING = { type: 'spring', stiffness: 520, damping: 44 } as const
-const LIFT = { type: 'spring', stiffness: 360, damping: 30 } as const
-// Reveals shift position and scale only (never opacity), so content can't get stuck invisible.
-const VIEWPORT = { once: true, amount: 0.1 } as const
-const MAX_PILLS = 6
+const MAX_STACK = 7
+
+/** "My Internship Notebook — Offline PWA & Java REST API" → the name, and what it is. */
+function splitTitle(title: string) {
+  const [name, ...rest] = title.split(/\s+[—–-]\s+/)
+  return { name, descriptor: rest.join(' — ') }
+}
 
 function useCanHover() {
   const [canHover, setCanHover] = useState(
@@ -35,10 +32,13 @@ function useCanHover() {
   return canHover
 }
 
-function ProjectCard({
+/**
+ * One project, laid out like a spread in a monograph: a running head, a framed plate, and a column
+ * of type. The second spread is mirrored so the page keeps its balance as you read down it.
+ */
+function ProjectSpread({
   project,
-  locale,
-  order,
+  mirrored,
   paused,
   canHover,
   touchActive,
@@ -47,8 +47,7 @@ function ProjectCard({
   onSelect,
 }: {
   project: Project
-  locale: Locale
-  order: number
+  mirrored: boolean
   paused: boolean
   canHover: boolean
   touchActive: boolean
@@ -56,15 +55,16 @@ function ProjectCard({
   onFocusChange: (id: string, focused: boolean) => void
   onSelect: (project: Project) => void
 }) {
-  const zh = locale === 'zh'
-  const title = t(project.shortTitle, locale) || t(project.title, locale)
-  const extra = project.stack.length - MAX_PILLS
-  const cardRef = useRef<HTMLElement>(null)
+  const { name, descriptor } = splitTitle(project.title)
+  const plateRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
-  const inView = useInView(cardRef, { amount: 0.55 })
+  const inView = useInView(plateRef, { amount: 0.55 })
   // Pointer hover (mouse/pen only) or keyboard focus: both get the same feedback.
   const active = hovered || focused
+  const shownStack = project.stack.slice(0, MAX_STACK)
+  const extra = project.stack.length - shownStack.length
 
   useEffect(() => {
     if (canHover || !project.media) return
@@ -74,114 +74,118 @@ function ProjectCard({
     }
   }, [canHover, inView, onTouchInViewChange, project.id, project.media])
 
-  // On desktop (fine pointer + hover), only decode/play on hover or keyboard focus.
-  // On touch devices, auto-play the single active in-view card.
+  // On desktop (fine pointer + hover), only decode and play on hover or keyboard focus.
+  // On touch devices, play the single card that is in view.
   const playing = !paused && (canHover ? active : (active || touchActive))
 
-  // The glow follows the cursor through two custom properties: no state, no re-render.
-  function track(event: PointerEvent<HTMLElement>) {
-    if (event.pointerType === 'touch') return
-    const card = cardRef.current
-    if (!card) return
-    const bounds = card.getBoundingClientRect()
-    card.style.setProperty('--mx', `${event.clientX - bounds.left}px`)
-    card.style.setProperty('--my', `${event.clientY - bounds.top}px`)
+  function open() {
+    // Focus the button first, so closing the drawer hands focus back to a real control.
+    buttonRef.current?.focus({ preventScroll: true })
+    onSelect(project)
   }
 
   return (
-    <motion.div
-      data-reveal
-      initial={{ y: 36, scale: 0.97 }}
-      whileInView={{ y: 0, scale: 1 }}
-      viewport={VIEWPORT}
-      transition={{ type: 'spring', stiffness: 170, damping: 26, mass: 0.9, delay: (order % 2) * 0.1 }}
-      className="h-full"
+    <article
+      aria-labelledby={`${project.id}-title`}
+      className="group/spread"
+      onPointerEnter={event => {
+        if (event.pointerType !== 'touch') setHovered(true)
+      }}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={event => {
+        const next = event.target.matches(':focus-visible')
+        setFocused(next)
+        onFocusChange(project.id, next)
+      }}
+      onBlur={() => {
+        setFocused(false)
+        onFocusChange(project.id, false)
+      }}
     >
-      <motion.article
-        ref={cardRef}
-        whileHover={{ y: -4 }}
-        transition={LIFT}
-        onHoverStart={() => setHovered(true)}
-        onHoverEnd={() => setHovered(false)}
-        onPointerMove={track}
-        onFocus={event => {
-          const next = event.target.matches(':focus-visible')
-          setFocused(next)
-          onFocusChange(project.id, next)
-        }}
-        onBlur={() => {
-          setFocused(false)
-          onFocusChange(project.id, false)
-        }}
-        className="group surface surface--lift spotlight relative flex h-full flex-col rounded-2xl p-2 [--card-radius:var(--radius-2xl)]"
-      >
+      {/* Running head: the one place a heavy rule is spent */}
+      <header className="flex items-baseline gap-4 border-t border-ink pt-4">
+        <span className="font-mono text-[12px] tabular-nums text-ink">{project.index}</span>
+        <span className="text-[13px] text-muted">{project.category}</span>
+        <span className="ml-auto font-mono text-[12px] tabular-nums text-muted">{project.period}</span>
+      </header>
+
+      <div className="mt-8 grid gap-x-12 gap-y-9 lg:mt-10 lg:grid-cols-12">
         {project.media && (
-          <ProjectVideoPreview media={project.media} locale={locale} variant="card" active={playing} />
+          <figure className={`m-0 min-w-0 lg:col-span-7 ${mirrored ? 'lg:col-start-6 lg:row-start-1' : ''}`}>
+            {/* The plate is a mouse and touch target only: the button beside it is the keyboard route. */}
+            <div ref={plateRef} className="plate cursor-pointer" onClick={open}>
+              <ProjectVideoPreview media={project.media} variant="card" active={playing} />
+            </div>
+            <figcaption className="mt-3.5 max-w-[56ch] text-pretty font-serif text-[1.0625rem] leading-snug text-muted italic">
+              {project.media.caption}
+            </figcaption>
+          </figure>
         )}
 
-        <div className="flex flex-1 flex-col px-4 pt-5 pb-3 sm:px-5">
-          <p className="kicker kicker--quiet" data-index={project.index}>
-            {t(project.category, locale)}
-          </p>
-
-          <h3 className="mt-5 text-heading font-semibold tracking-title text-ink">{title}</h3>
-          <p className="mt-2.5 max-w-md text-pretty text-[15px] leading-relaxed text-muted">{t(project.tagline, locale)}</p>
+        <div
+          className={`flex min-w-0 flex-col ${
+            project.media ? 'lg:col-span-5' : 'lg:col-span-12'
+          } ${mirrored ? 'lg:col-start-1 lg:row-start-1' : ''}`}
+        >
+          <h3
+            id={`${project.id}-title`}
+            className="text-balance font-serif text-feature tracking-[-0.025em] text-ink"
+          >
+            {name}
+          </h3>
+          {descriptor && (
+            <p className="mt-3 font-serif text-[clamp(1.25rem,1.05rem+0.7vw,1.625rem)] leading-tight text-muted italic">
+              {descriptor}
+            </p>
+          )}
+          <p className="mt-6 max-w-[40ch] text-pretty text-[15.5px] leading-[1.7] text-muted">{project.tagline}</p>
 
           {project.metrics.length > 0 && (
-            <dl className="mt-6 grid grid-cols-2 gap-2.5">
-              {project.metrics.slice(0, 2).map(m => (
-                <div key={m.label.en} className="surface-inset flex min-w-0 flex-col rounded-xl px-3.5 py-3">
-                  <dt className="order-2 mt-0.5 text-meta leading-snug text-muted">{t(m.label, locale)}</dt>
-                  <dd className="font-mono text-lg font-medium tabular-nums text-ink">{t(m.value, locale)}</dd>
+            <dl className="mt-9 grid grid-cols-2 border-y border-hairline">
+              {project.metrics.slice(0, 2).map((metric, index) => (
+                <div
+                  key={metric.label}
+                  className={`flex min-w-0 flex-col-reverse justify-end gap-2 py-5 ${index === 0 ? 'pr-5' : 'border-l border-hairline pl-5'}`}
+                >
+                  <dt className="text-[12.5px] leading-snug text-muted">{metric.label}</dt>
+                  <dd className="break-words font-serif text-[clamp(1.875rem,1.4rem+1.3vw,2.5rem)] leading-none tracking-[-0.02em] text-ink">
+                    {metric.value}
+                  </dd>
                 </div>
               ))}
             </dl>
           )}
 
-          <ul role="list" className="mt-5 flex flex-wrap gap-1.5" aria-label={zh ? '技术栈' : 'Stack'}>
-            {project.stack.slice(0, MAX_PILLS).map(s => (
-              <li key={t(s, 'en')} className="chip">
-                {t(s, locale)}
-              </li>
-            ))}
-            {extra > 0 && (
-              <li className="chip tabular-nums">
-                <span aria-hidden="true">+{extra}</span>
-                <span className="sr-only">{zh ? `另有 ${extra} 项技术` : `${extra} more technologies`}</span>
-              </li>
-            )}
-          </ul>
+          <p className="mt-6 max-w-[44ch] font-mono text-[12px] leading-[1.9] text-muted">
+            <span className="sr-only">Stack: </span>
+            {shownStack.join(', ')}
+            {extra > 0 && `, +${extra} more`}
+          </p>
 
           <button
+            ref={buttonRef}
             type="button"
             aria-haspopup="dialog"
-            onClick={event => {
-              event.currentTarget.focus({ preventScroll: true })
-              onSelect(project)
-            }}
-            className="card-link mt-auto inline-flex min-h-6 items-center gap-2 self-start pt-7 text-left text-sm font-medium text-ink"
+            data-cursor="INSPECT"
+            onClick={open}
+            className="btn btn-outline group/btn mt-9 self-start"
           >
-            {zh ? '查看项目详情' : 'Inspect case study'}
-            <span className="sr-only"> · {title}</span>
-            <motion.span
+            Inspect case study
+            <span className="sr-only"> for {name}</span>
+            <ArrowRight
+              size={15}
+              strokeWidth={1.75}
               aria-hidden="true"
-              animate={{ x: active ? 5 : 0 }}
-              transition={SPRING}
-              className="inline-flex text-accent-fg"
-            >
-              <ArrowRight size={15} strokeWidth={1.75} />
-            </motion.span>
+              className="transition-transform duration-300 ease-out group-hover/btn:translate-x-1"
+            />
           </button>
         </div>
-      </motion.article>
-    </motion.div>
+      </div>
+    </article>
   )
 }
 
-export function ProjectsSection({ locale, projects, onSelectProject, paused = false }: ProjectsSectionProps) {
-  const zh = locale === 'zh'
-  const sectionRef = useRef<HTMLElement>(null)
-  const reduced = useReducedMotion()
+export function ProjectsSection({ projects, onSelectProject, paused = false }: ProjectsSectionProps) {
   const canHover = useCanHover()
   const [touchVisibleIds, setTouchVisibleIds] = useState<string[]>([])
   const [focusedId, setFocusedId] = useState<string | null>(null)
@@ -199,53 +203,25 @@ export function ProjectsSection({ locale, projects, onSelectProject, paused = fa
     setFocusedId(current => (focused ? id : current === id ? null : current))
   }, [])
   const touchActiveId = !canHover && focusedId === null ? (touchVisibleIds.at(-1) ?? null) : null
-  // The studio light drifts a little slower than the page: a quiet cue for depth.
-  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start end', 'end start'] })
-  const washY = useTransform(scrollYProgress, [0, 1], [-48, 48])
 
   return (
-    <section
-      ref={sectionRef}
-      id="projects"
-      tabIndex={-1}
-      aria-labelledby="projects-title"
-      className="relative isolate overflow-x-clip"
-    >
-      <motion.div
-        aria-hidden="true"
-        style={reduced ? undefined : { y: washY }}
-        className="wash-projects pointer-events-none absolute inset-x-0 -top-24 -bottom-24 -z-10"
-      />
-
-      <div className="mx-auto max-w-6xl px-5 pt-20 pb-20 sm:px-8 lg:pt-28 lg:pb-28">
-        <motion.header
-          data-reveal
-          initial={{ y: 20 }}
-          whileInView={{ y: 0 }}
-          viewport={VIEWPORT}
-          transition={{ duration: 0.8, ease: EASE }}
-          className="section-head"
-        >
-          <div>
-            <h2 id="projects-title" className="text-balance text-title font-semibold tracking-title text-ink">
-              {zh ? '项目' : 'Projects'}
-            </h2>
-            <p className="mt-3 max-w-xl text-pretty text-lead font-medium text-muted">
-              {zh ? '精选工程项目' : 'Selected engineering work'}
-            </p>
-          </div>
-          <p className="hidden font-mono text-meta tabular-nums text-muted sm:block">
-            {String(projects.length).padStart(2, '0')} {zh ? '个项目' : 'projects'}
+    <section id="projects" tabIndex={-1} aria-labelledby="projects-title" className="relative">
+      <div className="mx-auto max-w-[84rem] px-5 pt-24 pb-24 sm:px-8 lg:px-12 lg:pt-36 lg:pb-36">
+        <header className="grid items-end gap-5 lg:grid-cols-12">
+          <h2 id="projects-title" className="font-serif text-display tracking-[-0.03em] text-ink lg:col-span-8">
+            Projects
+          </h2>
+          <p className="max-w-[30ch] text-balance text-[15px] leading-relaxed text-muted lg:col-span-4 lg:pb-3">
+            Selected engineering work, from firmware to full stack.
           </p>
-        </motion.header>
+        </header>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
-          {projects.map((project, i) => (
-            <ProjectCard
+        <div className="mt-14 space-y-24 lg:mt-20 lg:space-y-36">
+          {projects.map((project, index) => (
+            <ProjectSpread
               key={project.id}
               project={project}
-              locale={locale}
-              order={i}
+              mirrored={index % 2 === 1}
               paused={paused}
               canHover={canHover}
               touchActive={touchActiveId === project.id}

@@ -1,182 +1,169 @@
-import type { ComponentType, ReactNode } from 'react'
-import { motion } from 'motion/react'
-import { Activity, Award, Clapperboard, Code, Cpu, Database, Dumbbell, GraduationCap, MapPin, Mountain, Wrench } from 'lucide-react'
-import { awards, hobbies, profile, t } from '@/data/portfolio'
-import type { Locale } from '@/types/portfolio'
+import type { ReactNode } from 'react'
+import { ArrowUpRight } from 'lucide-react'
+import { awards, experience, hobbies, profile } from '@/data/portfolio'
 
-type AboutSectionProps = {
-  locale: Locale
-}
+/** The order the strip is meant to read in, whatever order the data lists them. */
+const HOBBY_ORDER = ['tennis', 'gym', 'hiking']
 
-type IconType = ComponentType<{ size?: number; strokeWidth?: number }>
-
-const EASE = [0.22, 1, 0.36, 1] as const
-// Reveals shift position and scale only (never opacity), so content can't get stuck invisible.
-const VIEWPORT = { once: true, amount: 0.15 } as const
-
-// One icon per skill group and per hobby, matched by position / id.
-const skillIcons: IconType[] = [Code, Wrench, Database, Cpu]
-const hobbyIcons: Record<string, IconType> = { gym: Dumbbell, hiking: Mountain, tennis: Activity }
-
-/** Keeps "Co-op" on one line: the hyphen is otherwise a legal break point ("Co-" / "op"). */
-const noBreak = (text: string) =>
-  text.split(/(co-op)/i).map((part, index) =>
-    index % 2 ? <span key={index} className="whitespace-nowrap">{part}</span> : part,
-  )
-
-/** A bento cell: lit from above, deepens softly under the pointer, springs into place on scroll. */
-function Cell({ className = '', delay = 0, glow = false, children }: {
-  className?: string
-  delay?: number
-  glow?: boolean
-  children: ReactNode
-}) {
+/**
+ * "Electrium Mobility — Stealth Bike" is an organisation and the thing built there. Set as one line
+ * the dash can end up stranded at the start of a wrapped line, so the two parts get their own voices.
+ */
+function OrganizationTitle({ id, value }: { id: string; value: string }) {
+  const [name, ...rest] = value.split(/\s+[—–]\s+/)
+  const descriptor = rest.join(', ')
   return (
-    <motion.div
-      data-reveal
-      initial={{ y: 30, scale: 0.98 }}
-      whileInView={{ y: 0, scale: 1 }}
-      viewport={VIEWPORT}
-      transition={{ type: 'spring', stiffness: 170, damping: 26, mass: 0.9, delay }}
-      className={`surface surface--lift relative min-w-0 overflow-hidden rounded-2xl p-6 sm:p-7 ${className}`}
+    <h4
+      id={id}
+      className="text-balance font-serif text-[clamp(2.25rem,1.6rem+2.6vw,3.75rem)] leading-none tracking-[-0.025em] text-ink"
     >
-      {glow && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-accent/15 blur-3xl"
-        />
+      {name}
+      {descriptor && (
+        <span className="mt-2.5 block font-serif text-[clamp(1.25rem,1.05rem+0.8vw,1.625rem)] leading-tight tracking-[-0.01em] text-muted italic">
+          <span className="sr-only">, </span>
+          {descriptor}
+        </span>
       )}
-      <div className="relative">{children}</div>
-    </motion.div>
+    </h4>
   )
 }
 
-function IconTile({ icon: Icon }: { icon: IconType }) {
+/**
+ * One group of the page, set like a catalogue entry: a heavy rule, a marginal label in the left
+ * column (it stays put while a long entry scrolls past), and the content on the right.
+ */
+function Group({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
-    <span
-      aria-hidden="true"
-      className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent-fg shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_22%,transparent)]"
-    >
-      <Icon size={17} strokeWidth={1.75} />
-    </span>
+    <section aria-labelledby={id} className="grid gap-x-12 gap-y-6 border-t border-ink pt-5 lg:grid-cols-12">
+      <h3
+        id={id}
+        className="font-serif text-[1.5rem] leading-none tracking-[-0.01em] text-ink italic lg:sticky lg:top-[calc(var(--nav-height)+1.5rem)] lg:col-span-3 lg:self-start"
+      >
+        {label}
+      </h3>
+      <div className="min-w-0 lg:col-span-9">{children}</div>
+    </section>
   )
 }
 
-export function AboutSection({ locale }: AboutSectionProps) {
-  const zh = locale === 'zh'
+export function AboutSection() {
+  const hobbyList = [...hobbies].sort((a, b) => {
+    const rank = (id: string) => (HOBBY_ORDER.includes(id) ? HOBBY_ORDER.indexOf(id) : HOBBY_ORDER.length)
+    return rank(a.id) - rank(b.id)
+  })
+  const programHasYears = /20\d\d/.test(profile.program)
 
   return (
     <section id="about" tabIndex={-1} aria-labelledby="about-title">
-      <div className="mx-auto max-w-6xl px-5 pt-16 pb-20 sm:px-8 lg:pt-24 lg:pb-28">
-        <motion.header
-          data-reveal
-          initial={{ y: 20 }}
-          whileInView={{ y: 0 }}
-          viewport={VIEWPORT}
-          transition={{ duration: 0.8, ease: EASE }}
-          className="section-head"
-        >
-          <div>
-            <h2 id="about-title" className="text-balance text-title font-semibold tracking-title text-ink">
-              {zh ? '关于' : 'About'}
-            </h2>
-            <p className="mt-3 max-w-xl text-pretty text-lead font-medium text-muted">
-              {zh ? '背景与技术栈' : 'Background & stack'}
-            </p>
-          </div>
-        </motion.header>
+      <div className="mx-auto max-w-[84rem] px-5 pt-24 pb-24 sm:px-8 lg:px-12 lg:pt-36 lg:pb-36">
+        <h2 id="about-title" className="font-serif text-display tracking-[-0.03em] text-ink">
+          About
+        </h2>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
-          <Cell glow className="lg:col-span-7">
-            <div className="flex items-center gap-3">
-              <IconTile icon={GraduationCap} />
-              <h3 className="text-[13px] font-semibold text-muted">{zh ? '教育背景' : 'Education'}</h3>
-            </div>
-            <p className="mt-6 text-heading font-semibold tracking-title text-ink">{t(profile.school, locale)}</p>
-            <p className="mt-3 max-w-xl text-pretty text-base leading-relaxed text-muted">
-              {noBreak(t(profile.program, locale))}
-            </p>
-            <p className="mt-5 inline-flex items-center gap-1.5 text-meta text-muted">
-              <MapPin size={13} strokeWidth={1.9} className="text-accent-fg" aria-hidden="true" />
-              {t(profile.location, locale)}
-            </p>
-          </Cell>
+        <div className="mt-14 space-y-16 lg:mt-20 lg:space-y-24">
+          <Group id="about-experience" label="Experience & leadership">
+            <div className="space-y-16">
+              {experience.map(item => (
+                <article key={item.id} aria-labelledby={`${item.id}-title`}>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                    <OrganizationTitle id={`${item.id}-title`} value={item.organization} />
+                    <p className="font-mono text-[12px] tabular-nums text-muted">{item.period}</p>
+                  </div>
+                  <p className="mt-4 text-[15px] font-medium text-ink">{item.role}</p>
+                  {item.location && <p className="mt-0.5 text-[13px] text-muted">{item.location}</p>}
 
-          <Cell delay={0.08} className="lg:col-span-5">
-            <div className="flex items-center gap-3">
-              <IconTile icon={Award} />
-              <h3 className="text-[13px] font-semibold text-muted">{zh ? '奖项与荣誉' : 'Awards & Distinctions'}</h3>
-            </div>
-            <ul role="list" className="mt-5 divide-y divide-hairline">
-              {awards.map(award => (
-                <li key={award.en} className="flex gap-3.5 py-3.5 first:pt-0 last:pb-0">
-                  <span
-                    aria-hidden="true"
-                    className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_20%,transparent)]"
-                  />
-                  <span className="text-pretty text-[15px] leading-snug text-ink">{t(award, locale)}</span>
-                </li>
+                  <p className="mt-7 max-w-[62ch] text-pretty text-base leading-[1.75] text-ink/90">{item.summary}</p>
+
+                  {item.highlights.length > 0 && (
+                    <ul role="list" className="mt-8 divide-y divide-hairline border-y border-hairline">
+                      {item.highlights.map(highlight => (
+                        <li key={highlight} className="flex gap-4 py-4">
+                          {/* A short printed dash: findings, not steps, so nothing is numbered */}
+                          <span aria-hidden="true" className="mt-[0.82em] h-px w-3.5 shrink-0 bg-accent" />
+                          <span className="max-w-[64ch] text-pretty text-[15px] leading-[1.7] text-ink">{highlight}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <p className="mt-6 max-w-[60ch] font-mono text-[12.5px] leading-[1.9] text-muted">
+                    <span className="sr-only">Stack: </span>
+                    {item.stack.join(', ')}
+                  </p>
+
+                  {item.links && item.links.length > 0 && (
+                    <ul role="list" className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-[15px] font-medium text-ink">
+                      {item.links.map(link => (
+                        <li key={link.href}>
+                          <a
+                            href={link.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-cursor="OPEN"
+                            className="link-rule inline-flex items-center gap-1.5"
+                          >
+                            {link.label}
+                            <span className="sr-only"> (opens in a new tab)</span>
+                            <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" className="text-muted" />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </article>
               ))}
-            </ul>
-          </Cell>
+            </div>
+          </Group>
 
-          <h3 className="mt-6 px-1 text-[13px] font-semibold text-muted lg:col-span-12">
-            {zh ? '技术栈' : 'Technical Stack'}
-          </h3>
-
-          {profile.skills.map((group, index) => (
-            <Cell
-              key={group.label.en}
-              delay={(index % 2) * 0.08}
-              className={index % 2 === 0 ? 'lg:col-span-5' : 'lg:col-span-7'}
-            >
-              <div className="flex items-center gap-3">
-                <IconTile icon={skillIcons[index % skillIcons.length]} />
-                <h4 className="text-[15px] font-semibold text-ink">{t(group.label, locale)}</h4>
+          <Group id="about-education" label="Education & honors">
+            <div className="grid gap-10 md:grid-cols-2 md:gap-12">
+              <div>
+                <p className="text-balance font-serif text-[clamp(1.875rem,1.4rem+1.6vw,2.75rem)] leading-[1.04] tracking-[-0.02em] text-ink">
+                  {profile.school}
+                </p>
+                <p className="mt-4 max-w-[34ch] text-pretty text-[15px] leading-relaxed text-muted">{profile.program}</p>
+                {!programHasYears && <p className="mt-1 font-mono text-[12px] tabular-nums text-muted">2026–2031</p>}
               </div>
-              <ul role="list" className="mt-5 flex flex-wrap gap-2">
-                {group.items.map(skill => (
-                  <li key={t(skill, 'en')} className="chip chip--skill">
-                    {t(skill, locale)}
+              <ul role="list" aria-label="Awards" className="divide-y divide-hairline border-b border-hairline">
+                {awards.map(award => (
+                  <li key={award} className="py-4 text-pretty text-[15px] leading-snug text-ink">
+                    {award}
                   </li>
                 ))}
               </ul>
-            </Cell>
-          ))}
-
-          <Cell className="mt-2 lg:col-span-8">
-            <h3 className="text-[13px] font-semibold text-muted">{t(hobbies.label, locale)}</h3>
-            <ul role="list" className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {hobbies.activities.map(activity => {
-                const Icon = hobbyIcons[activity.id] ?? Activity
-                return (
-                  <li key={activity.id} className="surface-inset rounded-xl p-4">
-                    <div className="flex items-center gap-2.5 text-ink">
-                      <span aria-hidden="true" className="text-accent-fg">
-                        <Icon size={16} strokeWidth={1.75} />
-                      </span>
-                      <p className="text-sm font-semibold">{t(activity.label, locale)}</p>
-                    </div>
-                    <p className="mt-2.5 text-pretty text-[13px] leading-relaxed text-muted">{t(activity.note, locale)}</p>
-                  </li>
-                )
-              })}
-            </ul>
-          </Cell>
-
-          <Cell delay={0.08} glow className="mt-2 lg:col-span-4">
-            <div className="flex items-center gap-3">
-              <IconTile icon={Clapperboard} />
-              <h3 className="text-[13px] font-semibold text-muted">{zh ? '最近在看' : 'Recently watched'}</h3>
             </div>
-            <p className="mt-6 text-xl text-ink">
-              <span className="font-semibold italic">{hobbies.movie.title}</span>
-              <span className="ml-2 font-mono text-xs tabular-nums text-muted">({hobbies.movie.year})</span>
-            </p>
-            <p className="mt-2.5 text-pretty text-sm leading-relaxed text-muted">
-              {t(hobbies.movie.note, locale)}
-            </p>
-          </Cell>
+          </Group>
+
+          <Group id="about-stack" label="Technical stack">
+            <dl>
+              {profile.skills.map(group => (
+                <div
+                  key={group.label}
+                  className="grid gap-x-8 gap-y-2 border-b border-hairline py-4 sm:grid-cols-[11.5rem_minmax(0,1fr)]"
+                >
+                  <dt className="text-[13px] font-medium text-muted">{group.label}</dt>
+                  <dd>
+                    <ul role="list" className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-[13.5px] leading-[1.9] text-ink">
+                      {group.items.map(skill => (
+                        <li key={skill}>{skill}</li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Group>
+
+          <Group id="about-off-the-clock" label="Off the clock">
+            <ul role="list" className="grid gap-x-8 gap-y-9 sm:grid-cols-3">
+              {hobbyList.map(activity => (
+                <li key={activity.id} className="border-t border-hairline pt-4">
+                  <p className="font-serif text-[2rem] leading-none tracking-[-0.015em] text-ink">{activity.label}</p>
+                  <p className="mt-3 text-pretty text-[14px] leading-relaxed text-muted">{activity.note}</p>
+                </li>
+              ))}
+            </ul>
+          </Group>
         </div>
       </div>
     </section>

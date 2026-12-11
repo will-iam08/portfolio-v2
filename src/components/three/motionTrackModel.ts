@@ -23,16 +23,16 @@ function bluetooth(ctx: CanvasRenderingContext2D, x: number, y: number, size: nu
 
 function drawOled(ctx: CanvasRenderingContext2D, reps: number, synced: boolean, phase: number, effort: number) {
   const background = ctx.createLinearGradient(0, 0, 320, 420)
-  background.addColorStop(0, '#122f40')
-  background.addColorStop(0.6, '#0a1f2c')
-  background.addColorStop(1, '#07151d')
+  background.addColorStop(0, '#2d2118')
+  background.addColorStop(0.6, '#201611')
+  background.addColorStop(1, '#120e0b')
   ctx.fillStyle = background
   ctx.fillRect(0, 0, 320, 420)
-  ctx.strokeStyle = '#91dce41f'
+  ctx.strokeStyle = '#ecd1ab26'
   ctx.lineWidth = 2
   ctx.strokeRect(14, 14, 292, 392)
 
-  ctx.fillStyle = '#45808d'
+  ctx.fillStyle = '#8e6a51'
   ctx.globalAlpha = 0.17
   ctx.beginPath()
   for (let y = 56; y < 376; y += 8) {
@@ -41,10 +41,10 @@ function drawOled(ctx: CanvasRenderingContext2D, reps: number, synced: boolean, 
   ctx.fill()
   ctx.globalAlpha = 1
 
-  ctx.strokeStyle = synced ? '#88f4f4' : '#45707a'
+  ctx.strokeStyle = synced ? '#ffd6a4' : '#84654d'
   ctx.lineWidth = 3
   bluetooth(ctx, 274, 51, 23)
-  ctx.fillStyle = '#578d98'
+  ctx.fillStyle = '#ac8160'
   ctx.fillRect(37, 51, 21, 3)
 
   for (const [column, digit] of String(reps).padStart(2, '0').split('').entries()) {
@@ -53,7 +53,7 @@ function drawOled(ctx: CanvasRenderingContext2D, reps: number, synced: boolean, 
     ctx.lineWidth = 12
     ctx.lineCap = 'square'
     segments.forEach(([x1, y1, x2, y2], index) => {
-      ctx.strokeStyle = digits[Number(digit)].includes(String(index)) ? '#8bf4f5' : '#233f4e'
+      ctx.strokeStyle = digits[Number(digit)].includes(String(index)) ? '#fff0d8' : '#4b362a'
       ctx.beginPath()
       ctx.moveTo(x + x1, y + y1)
       ctx.lineTo(x + x2, y + y2)
@@ -61,10 +61,10 @@ function drawOled(ctx: CanvasRenderingContext2D, reps: number, synced: boolean, 
     })
   }
   for (let i = 0; i < 12; i++) {
-    ctx.fillStyle = i < reps ? '#75e5eb' : '#2b4b5b'
+    ctx.fillStyle = i < reps ? '#ecb885' : '#4b362a'
     ctx.fillRect(39 + i * 21, 311, 12, 10)
   }
-  ctx.strokeStyle = '#7eeaf2'
+  ctx.strokeStyle = '#f2c591'
   ctx.lineWidth = 3
   ctx.beginPath()
   for (let x = 38; x <= 282; x += 4) {
@@ -76,20 +76,20 @@ function drawOled(ctx: CanvasRenderingContext2D, reps: number, synced: boolean, 
   }
   ctx.stroke()
   ctx.font = '18px monospace'
-  ctx.fillStyle = '#83c7d0'
+  ctx.fillStyle = '#d7b28d'
   ctx.textAlign = 'right'
   ctx.fillText('/12', 284, 391)
 }
 
 function studioEnvironment(own: OwnResource) {
   const map = paintTexture(own, 512, 256, ctx => {
-    ctx.fillStyle = '#293743'
+    ctx.fillStyle = '#3b332c'
     ctx.fillRect(0, 0, 512, 256)
     const softboxes = [
       [89, 50, 113, 71, '#f9eee3'],
-      [349, 78, 62, 121, '#93cce3'],
-      [216, 100, 79, 35, '#b4c2ca'],
-      [450, 177, 96, 24, '#91a2ad'],
+      [349, 78, 62, 121, '#e6c598'],
+      [216, 100, 79, 35, '#cbb69f'],
+      [450, 177, 96, 24, '#a38b74'],
     ] as const
     for (const [x, y, width, height, color] of softboxes) {
       ctx.shadowBlur = 22
@@ -124,7 +124,7 @@ function makeAxes(own: OwnResource) {
   const head = own(new THREE.ConeGeometry(0.055, 0.13, 12))
   const up = new THREE.Vector3(0, 1, 0)
   const directions = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1), up]
-  const colors = ['#f79680', '#68e3bf', '#70b4ff']
+  const colors = ['#c87560', '#bb8b47', '#957662']
   const materials: (THREE.MeshBasicMaterial | THREE.SpriteMaterial)[] = []
   const sweeps: THREE.Group[] = []
   const forward = new THREE.Vector3(0, 0, 1)
@@ -172,7 +172,7 @@ function makeAxes(own: OwnResource) {
 
 function makeReceiver(own: OwnResource) {
   const phone = new THREE.Group()
-  const body = own(new THREE.MeshStandardMaterial({ color: 0x6e8996, metalness: 0.74, roughness: 0.24 }))
+  const body = own(new THREE.MeshStandardMaterial({ color: 0x8a7b6c, metalness: 0.74, roughness: 0.24 }))
   const shape = new THREE.Shape()
     .moveTo(-0.35, -0.84).lineTo(0.35, -0.84).quadraticCurveTo(0.47, -0.84, 0.47, -0.72)
     .lineTo(0.47, 0.72).quadraticCurveTo(0.47, 0.84, 0.35, 0.84)
@@ -186,29 +186,29 @@ function makeReceiver(own: OwnResource) {
   const screenMap = paintTexture(own, 240, 440, ctx => {
     ctx.beginPath()
     ctx.roundRect(0, 0, 240, 440, 25)
-    ctx.fillStyle = '#071a24'
+    ctx.fillStyle = '#18120e'
     ctx.fill()
     ctx.clip()
     const glow = ctx.createRadialGradient(120, 205, 0, 120, 205, 132)
-    glow.addColorStop(0, '#163e51')
-    glow.addColorStop(1, '#071a24')
+    glow.addColorStop(0, '#442a1e')
+    glow.addColorStop(1, '#18120e')
     ctx.fillStyle = glow
     ctx.fillRect(0, 0, 240, 440)
-    ctx.fillStyle = '#000b11'
+    ctx.fillStyle = '#0c0907'
     ctx.beginPath()
     ctx.roundRect(89, 13, 62, 14, 7)
     ctx.fill()
-    ctx.strokeStyle = '#4c98a8'
+    ctx.strokeStyle = '#a47953'
     ctx.lineWidth = 1.5
     for (const radius of [44, 64, 86]) {
       ctx.beginPath()
       ctx.arc(120, 205, radius, 0, Math.PI * 2)
       ctx.stroke()
     }
-    ctx.strokeStyle = '#99f6f4'
+    ctx.strokeStyle = '#ffe1b8'
     ctx.lineWidth = 4
     bluetooth(ctx, 120, 205, 56)
-    ctx.fillStyle = '#5ca7b1'
+    ctx.fillStyle = '#c99b6f'
     ctx.fillRect(91, 392, 58, 3)
   })
   const screen = new THREE.Mesh(
@@ -318,10 +318,10 @@ export function createMotionTrackScene(
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(40, 1, 0.08, 200)
-    const sky = new THREE.HemisphereLight(0xf3f7ff, 0x848a91, 1)
+    const sky = new THREE.HemisphereLight(0xf6eee3, 0x8c7763, 1)
     const key = new THREE.DirectionalLight(0xfff3de, 2.9)
-    const rim = new THREE.DirectionalLight(0x95d6ec, 2.3)
-    const fill = new THREE.DirectionalLight(0xe2eff4, 0.65)
+    const rim = new THREE.DirectionalLight(0xe9c8a1, 2.3)
+    const fill = new THREE.DirectionalLight(0xf2e7db, 0.65)
     key.position.set(-4, 7, 4.5)
     rim.position.set(4.8, 3.7, -4.8)
     fill.position.set(3.5, 1.2, 5)
@@ -347,8 +347,8 @@ export function createMotionTrackScene(
     const layerBounds = layers.map(fitPoints)
     const axes = makeAxes(own)
     const axesBounds = fitPoints(axes.group)
-    const sensorBus = makeBusPair(own, logic, hardware.sensorPins, imu, [[0.603, 0.353, 0.162], [0.471, 0.353, 0.162]], 0x469c77)
-    const displayBus = makeBusPair(own, logic, hardware.displayPins, oled, [[0.249, 0.542, -1.23], [0.083, 0.542, -1.23]], 0x4d9bc5)
+    const sensorBus = makeBusPair(own, logic, hardware.sensorPins, imu, [[0.603, 0.353, 0.162], [0.471, 0.353, 0.162]], 0xb0894e)
+    const displayBus = makeBusPair(own, logic, hardware.displayPins, oled, [[0.249, 0.542, -1.23], [0.083, 0.542, -1.23]], 0xb5664f)
     root.add(...layers, axes.group, sensorBus.group, displayBus.group)
 
     const radio = new THREE.Group()
@@ -362,7 +362,7 @@ export function createMotionTrackScene(
       new THREE.Vector3(1.72, -0.19, -0.19), new THREE.Vector3(1.98, -0.38, -0.10),
     )
     const trailMaterial = own(new THREE.LineDashedMaterial({
-      color: 0x45b3ce, dashSize: 0.058, gapSize: 0.057, transparent: true, depthWrite: false, toneMapped: false,
+      color: 0xb87b55, dashSize: 0.058, gapSize: 0.057, transparent: true, depthWrite: false, toneMapped: false,
     }))
     const trail = new THREE.Line(own(new THREE.BufferGeometry().setFromPoints(path.getPoints(32))), trailMaterial)
     trail.computeLineDistances()
@@ -402,7 +402,7 @@ export function createMotionTrackScene(
     const up = new THREE.Vector3()
     const relative = new THREE.Vector3()
     const neutralRim = new THREE.Color()
-    const cyanRim = new THREE.Color()
+    const amberRim = new THREE.Color()
     let dark = initialTheme === 'dark'
     let reduced = false
     let active = false
@@ -522,18 +522,18 @@ export function createMotionTrackScene(
         lastWave = wave
       }
 
-      const cool = clamp(open * 0.89 + curlAngle * 0.38 + sync * 0.94, 0, 1)
+      const warmShift = clamp(open * 0.89 + curlAngle * 0.38 + sync * 0.94, 0, 1)
       key.position.set(lerp(-4.8, -1.4, orbit) - open * 2.4, 6.2 + open * 2.0, 4.6 - sync * 2.8)
-      key.intensity = (dark ? 2.63 : 2.87) + (1 - orbit) * 0.4 - cool * 0.37
+      key.intensity = (dark ? 2.63 : 2.87) + (1 - orbit) * 0.4 - warmShift * 0.37
       rim.position.set(lerp(-1.1, 5.2, orbit) + sync * 1.1, 2.5 + open * 1.3, -4.8 + curlAngle * 1.98)
-      rim.color.copy(neutralRim).lerp(cyanRim, cool)
-      rim.intensity = (dark ? 2.55 : 1.81) + 1.18 * cool + 0.55 * Math.sin(orbit * Math.PI)
+      rim.color.copy(neutralRim).lerp(amberRim, warmShift)
+      rim.intensity = (dark ? 2.55 : 1.81) + 1.18 * warmShift + 0.55 * Math.sin(orbit * Math.PI)
       shadow.position.set(0.19 * sync, -1.76 - strapDrop * 1.70, open * 0.12)
       shadow.scale.set(4.1 + 1.42 * open + sync, 1, 4.2 + 0.74 * bend + open)
       shadow.material.opacity = (dark ? 0.82 : 0.24) * (1 - 0.41 * bend)
       reflection.position.set(shadow.position.x - 0.13, shadow.position.y + 0.012, shadow.position.z - 0.16)
       reflection.scale.set(4.98 + sync * 1.14 + open * 0.67, 1, 3.93 + open * 0.47)
-      reflection.material.opacity = (dark ? 0.19 : 0.55) + cool * 0.12
+      reflection.material.opacity = (dark ? 0.19 : 0.55) + warmShift * 0.12
 
       const azimuth = lerp(0.78, 0.45, orbit) + open * 0.33 - curlAngle * 0.46 + sync * 0.23 + pointer.x * 0.036
       const elevation = lerp(0.38, 0.64, orbit) - open * 0.26 - curlAngle * 0.15 + sync * 0.03 - pointer.y * 0.032
@@ -586,7 +586,7 @@ export function createMotionTrackScene(
       if (disposed) return
       const nextWidth = Math.max(1, container.clientWidth)
       const nextHeight = Math.max(1, container.clientHeight)
-      const nextRatio = Math.min(window.devicePixelRatio || 1, nextWidth > 900 ? 1.5 : 1.75)
+      const nextRatio = Math.min(window.devicePixelRatio || 1, 1.5)
       if (nextWidth !== width || nextHeight !== height || nextRatio !== ratio) {
         width = nextWidth
         height = nextHeight
@@ -608,18 +608,18 @@ export function createMotionTrackScene(
     function setTheme(theme: Theme) {
       dark = theme === 'dark'
       scene.environmentIntensity = dark ? 0.83 : 0.95
-      sky.color.setHex(dark ? 0xb2c5d4 : 0xf5f9ff)
-      sky.groundColor.setHex(dark ? 0x43505f : 0x92999e)
+      sky.color.setHex(dark ? 0xdecbb3 : 0xf8eee0)
+      sky.groundColor.setHex(dark ? 0x524234 : 0x998a79)
       sky.intensity = dark ? 0.92 : 1.21
-      key.color.setHex(dark ? 0xf5ede4 : 0xfff2df)
-      neutralRim.setHex(dark ? 0xe6ecff : 0xf1f7ff)
-      cyanRim.setHex(dark ? 0x68cfff : 0x91d3f2)
+      key.color.setHex(dark ? 0xffe6cb : 0xfff4e7)
+      neutralRim.setHex(dark ? 0xe9d5bc : 0xf4e9dc)
+      amberRim.setHex(dark ? 0xdfaa74 : 0xe4bd95)
       fill.intensity = dark ? 0.46 : 0.68
-      shadow.material.color.setHex(dark ? 0x03060a : 0x30495a)
-      reflection.material.color.setHex(dark ? 0x388fc2 : 0xffffff)
-      trailMaterial.color.setHex(dark ? 0x79e5f1 : 0x137c99)
-      packets.forEach(packet => packet.material.color.setHex(dark ? 0x9ef6ff : 0x137c99))
-      rings.forEach(ring => ring.material.color.setHex(dark ? 0x6cdeff : 0x1685b0))
+      shadow.material.color.setHex(dark ? 0x080605 : 0x604a38)
+      reflection.material.color.setHex(dark ? 0x8a5f37 : 0xfff4e5)
+      trailMaterial.color.setHex(dark ? 0xd9a576 : 0xa15b38)
+      packets.forEach(packet => packet.material.color.setHex(dark ? 0xffd6ab : 0x9d4a2f))
+      rings.forEach(ring => ring.material.color.setHex(dark ? 0xe2ad77 : 0xa65d32))
       requestFrame()
     }
 

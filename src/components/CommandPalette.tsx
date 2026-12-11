@@ -1,87 +1,87 @@
 import { useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { ArrowDown, ArrowUp, CornerDownLeft, Search, X } from 'lucide-react'
-import { profile, t } from '@/data/portfolio'
-import type { Locale, Project, Theme } from '@/types/portfolio'
+import { profile } from '@/data/portfolio'
+import type { Film, Project, Theme } from '@/types/portfolio'
 
 type CommandPaletteProps = {
   closing?: boolean
   onClose: () => void
-  locale: Locale
   theme: Theme
   projects: Project[]
+  films: Film[]
   onSelectProject: (project: Project) => void
+  onSelectFilm: (film: Film) => void
   onNavigate: (sectionId: string) => void
   onToggleTheme: () => void
-  onToggleLocale: () => void
   onCopyEmail: (address?: string) => void
 }
 
 const sections = [
-  { id: 'showcase', label: { en: 'Jump to Showcase', zh: '前往精选展示' } },
-  { id: 'projects', label: { en: 'Jump to Projects', zh: '前往项目' } },
-  { id: 'about', label: { en: 'Jump to About', zh: '前往关于我' } },
-  { id: 'contact', label: { en: 'Jump to Contact', zh: '前往联系方式' } },
+  { id: 'intro', title: 'Intro', keywords: 'manifesto' },
+  { id: 'showcase', title: 'MotionTrack', keywords: 'showcase 3D wearable' },
+  { id: 'projects', title: 'Projects', keywords: 'work case studies' },
+  { id: 'theatre', title: 'Theatre', keywords: 'theater cinema movies film' },
+  { id: 'about', title: 'About', keywords: 'experience awards hobbies' },
+  { id: 'contact', title: 'Contact', keywords: 'email get in touch' },
 ]
 
 type Action = { id: string; label: string; keywords: string; detail?: string; run: () => void }
 
 export function CommandPalette({
-  closing = false, locale, theme, projects, onClose, onNavigate, onSelectProject,
-  onToggleTheme, onToggleLocale, onCopyEmail,
+  closing = false, theme, projects, films, onClose, onNavigate, onSelectProject, onSelectFilm,
+  onToggleTheme, onCopyEmail,
 }: CommandPaletteProps) {
-  const zh = locale === 'zh'
   const listId = useId()
   const listRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
 
   const actions: Action[] = [
-    ...sections.map(section => ({
-      id: section.id,
-      label: t(section.label, locale),
-      keywords: `${section.label.en} ${section.label.zh}`,
-      run: () => onNavigate(section.id),
+    ...sections.map(({ id, title, keywords }) => ({
+      id: `section-${id}`,
+      label: `Jump to ${title}`,
+      keywords: `navigate ${keywords}`,
+      run: () => onNavigate(id),
     })),
     ...projects.map(project => ({
       id: project.id,
-      label: t(project.shortTitle, locale),
-      keywords: `${project.title.en} ${project.title.zh} ${project.stack.map(skill => t(skill, locale)).join(' ')}`,
-      detail: zh ? '项目详情' : 'Case study',
+      label: project.title,
+      keywords: `open project ${project.tagline} ${project.stack.join(' ')}`,
+      detail: 'Case study',
       run: () => onSelectProject(project),
+    })),
+    ...films.map(film => ({
+      id: film.id,
+      label: film.title,
+      keywords: `open film movie ${film.director} ${film.tags.join(' ')}`,
+      detail: `${film.year} · Film`,
+      run: () => onSelectFilm(film),
     })),
     {
       id: 'theme',
-      label: theme === 'dark'
-        ? (zh ? '切换到浅色主题' : 'Switch to light theme')
-        : (zh ? '切换到深色主题' : 'Switch to dark theme'),
-      keywords: 'toggle light dark theme 主题',
+      label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+      keywords: 'toggle light dark theme mode',
       run: onToggleTheme,
     },
     {
-      id: 'locale',
-      label: zh ? '切换到英语' : 'Switch to Simplified Chinese',
-      keywords: 'switch language locale english chinese 语言 中文',
-      run: onToggleLocale,
-    },
-    {
       id: 'email-school',
-      label: zh ? '复制学校邮箱' : 'Copy UWaterloo email',
-      keywords: 'email copy school uwaterloo 邮箱 学校',
+      label: 'Copy UWaterloo email',
+      keywords: 'school university waterloo',
       detail: profile.email,
       run: () => onCopyEmail(profile.email),
     },
     {
       id: 'email-work',
-      label: zh ? '复制工作邮箱' : 'Copy work email',
-      keywords: 'email copy work gmail 邮箱 工作',
+      label: 'Copy work email',
+      keywords: 'gmail',
       detail: profile.workEmail,
       run: () => onCopyEmail(profile.workEmail),
     },
     ...[
-      { id: 'github', label: zh ? '打开 GitHub' : 'Open GitHub', href: profile.githubUrl },
-      { id: 'linkedin', label: zh ? '打开 LinkedIn' : 'Open LinkedIn', href: profile.linkedinUrl },
-      { id: 'resume', label: zh ? '打开简历 PDF' : 'Open résumé PDF', href: profile.resumePdf },
+      { id: 'github', label: 'Open GitHub', href: profile.githubUrl },
+      { id: 'linkedin', label: 'Open LinkedIn', href: profile.linkedinUrl },
+      { id: 'resume', label: 'Open résumé PDF', href: profile.resumePdf },
     ].map(({ id, label, href }) => ({
       id, label,
       keywords: `${id} ${href}`,
@@ -89,9 +89,9 @@ export function CommandPalette({
     })),
   ]
 
-  const terms = query.toLocaleLowerCase().trim().split(/\s+/)
+  const terms = query.toLowerCase().trim().split(/\s+/)
   const results = actions.filter(action => {
-    const text = `${action.label} ${action.keywords} ${action.detail ?? ''}`.toLocaleLowerCase()
+    const text = `${action.label} ${action.keywords} ${action.detail ?? ''}`.toLowerCase()
     return terms.every(term => text.includes(term))
   })
   const active = Math.min(selected, results.length - 1)
@@ -126,14 +126,14 @@ export function CommandPalette({
   }
 
   return (
-    <div className="flex min-h-0 flex-col">
-      <h2 id="command-palette-title" className="sr-only">{zh ? '命令面板' : 'Command palette'}</h2>
-      <div className="flex shrink-0 items-center gap-3 border-b border-hairline px-4 py-2 focus-within:border-accent-fg">
-        <Search className="size-4 shrink-0 text-muted" aria-hidden="true" />
+    <div className="flex min-h-0 flex-col bg-[var(--elevated)] font-sans text-[var(--ink)]">
+      <h2 id="command-palette-title" className="sr-only">Command palette</h2>
+      <div className="flex shrink-0 items-center gap-3 border-b border-[var(--hairline)] px-4 py-2 focus-within:border-[var(--accent)]">
+        <Search className="size-4 shrink-0 text-[var(--accent-fg)]" aria-hidden="true" />
         <input
           data-initial-focus
           role="combobox"
-          aria-label={zh ? '搜索命令' : 'Search commands'}
+          aria-label="Search commands"
           aria-controls={listId}
           aria-expanded={results.length > 0}
           aria-autocomplete="list"
@@ -148,13 +148,13 @@ export function CommandPalette({
             if (listRef.current) listRef.current.scrollTop = 0
           }}
           onKeyDown={handleKeys}
-          placeholder={zh ? '搜索命令或项目…' : 'Search commands or projects…'}
-          className="min-w-0 flex-1 rounded-sm bg-transparent px-1 py-2 text-base placeholder:text-muted focus-visible:outline-offset-1"
+          placeholder="Search commands, projects, or films…"
+          className="min-w-0 flex-1 bg-transparent px-1 py-2 text-base placeholder:text-[var(--muted)] focus-visible:outline-offset-1"
         />
         <button
           type="button"
-          aria-label={zh ? '关闭命令面板' : 'Close command palette'}
-          className="grid size-9 shrink-0 place-items-center rounded-md text-muted hover:bg-paper hover:text-ink"
+          aria-label="Close command palette"
+          className="grid size-9 shrink-0 place-items-center text-[var(--muted)] hover:bg-[var(--paper)] hover:text-[var(--ink)]"
           onClick={() => { if (!closing) onClose() }}
         >
           <X className="size-4" aria-hidden="true" />
@@ -165,9 +165,9 @@ export function CommandPalette({
         ref={listRef}
         id={listId}
         role="listbox"
-        aria-label={zh ? '命令' : 'Commands'}
+        aria-label="Commands"
         hidden={!results.length}
-        className="scrollbar-quiet min-h-0 max-h-96 overflow-y-auto overscroll-contain p-2"
+        className="min-h-0 max-h-96 overflow-y-auto overscroll-contain p-2"
         data-lenis-prevent
       >
         {results.map((action, index) => (
@@ -179,32 +179,30 @@ export function CommandPalette({
             key={action.id}
             id={optionId(action)}
             onMouseDown={event => event.preventDefault()}
-            onMouseMove={() => setSelected(index)}
+            onMouseMove={() => { if (index !== active) setSelected(index) }}
             onClick={() => run(action)}
-            className={`flex min-h-10 cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 border-l-2 px-3 py-2 text-left text-sm ${
-              index === active ? 'border-accent-fg bg-accent/10' : 'border-transparent'
-            }`}
+            className="flex min-h-10 w-full cursor-pointer flex-wrap items-center justify-between gap-x-4 gap-y-1 border-l-2 border-transparent px-3 py-2 text-left text-sm aria-selected:border-[var(--accent)] aria-selected:bg-[color-mix(in_srgb,var(--accent)_9%,var(--elevated))]"
           >
             <span>{action.label}</span>
-            {action.detail && <span className="text-xs text-muted">{action.detail}</span>}
+            {action.detail && <span className="font-mono text-[11px] text-[var(--muted)]">{action.detail}</span>}
           </button>
         ))}
       </div>
-      <p role="status" className={results.length ? 'sr-only' : 'px-5 py-4 text-sm text-muted'}>
-        {results.length ? '' : (zh ? '没有匹配的命令。' : 'No matching commands.')}
+      <p role="status" className={results.length ? 'sr-only' : 'px-5 py-4 text-sm text-[var(--muted)]'}>
+        {results.length ? '' : 'No matching commands.'}
       </p>
 
-      <div className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-t border-hairline px-5 py-3 font-mono text-xs text-muted">
+      <div className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 border-t border-[var(--hairline)] px-5 py-3 font-mono text-[11px] text-[var(--muted)]">
         <span className="flex items-center gap-1">
           <ArrowUp className="size-3" aria-hidden="true" />
           <ArrowDown className="size-3" aria-hidden="true" />
-          {zh ? '浏览' : 'Navigate'}
+          Navigate
         </span>
         <span className="flex items-center gap-1">
           <CornerDownLeft className="size-3" aria-hidden="true" />
-          {zh ? '执行' : 'Run'}
+          Run
         </span>
-        <span><kbd>Esc</kbd> {zh ? '关闭' : 'Close'}</span>
+        <span><kbd>Esc</kbd> Close</span>
       </div>
     </div>
   )

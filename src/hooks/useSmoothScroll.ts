@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import Lenis from 'lenis'
 
-export function useSmoothScroll(locked = false) {
+export function useSmoothScroll(locked = false): (target: HTMLElement | number) => void {
   const lenis = useRef<Lenis | null>(null)
   const lockedRef = useRef(locked)
 
@@ -20,8 +20,8 @@ export function useSmoothScroll(locked = false) {
       lenis.current?.destroy()
       lenis.current = preference.matches ? null : new Lenis({
         autoRaf: true,
-        lerp: 0.14,
-        wheelMultiplier: 1,
+        lerp: 0.13,
+        wheelMultiplier: 1.0,
         touchMultiplier: 1.1,
         smoothWheel: true,
         syncTouch: false,
@@ -39,6 +39,7 @@ export function useSmoothScroll(locked = false) {
   }, [])
 
   return useCallback((target: HTMLElement | number) => {
+    if (lockedRef.current) return
     if (lenis.current) lenis.current.scrollTo(target)
     else if (typeof target === 'number') window.scrollTo({ top: target, behavior: 'instant' })
     else target.scrollIntoView({ block: 'start', behavior: 'instant' })

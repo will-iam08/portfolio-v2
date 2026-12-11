@@ -36,9 +36,26 @@ function runway(section: HTMLElement, stage: HTMLElement) {
   return Math.max(1, section.offsetHeight - stage.offsetHeight)
 }
 
-function paintStage(stage: HTMLElement, progress: number, active: number, moving: boolean, reduced: boolean) {
-  stage.style.setProperty('--story-progress', String(progress))
-  stage.style.setProperty('--scroll-hint', reduced ? '0' : String(1 - smoothstep(0.025, 0.13, progress)))
+type StageNodes = {
+  progressBar: HTMLElement | null
+  scrollHints: HTMLElement[]
+  chapters: HTMLElement[][]
+}
+
+function getStageNodes(stage: HTMLElement): StageNodes {
+  return {
+    progressBar: stage.querySelector<HTMLElement>('[data-story-progress]'),
+    scrollHints: Array.from(stage.querySelectorAll<HTMLElement>('[data-scroll-hint]')),
+    chapters: chapters.map((_, index) => Array.from(stage.querySelectorAll<HTMLElement>(`[data-chapter-index="${index}"]`))),
+  }
+}
+
+function paintStage(nodes: StageNodes, progress: number, active: number, moving: boolean, reduced: boolean) {
+  if (nodes.progressBar) {
+    nodes.progressBar.style.transform = `scaleY(${progress.toFixed(4)})`
+  }
+  const hintOpacity = reduced ? '0' : (1 - smoothstep(0.025, 0.13, progress)).toFixed(3)
+  for (const hint of nodes.scrollHints) hint.style.opacity = hintOpacity
 
   chapters.forEach((chapter, index) => {
     const next = chapters[index + 1]
@@ -46,15 +63,19 @@ function paintStage(stage: HTMLElement, progress: number, active: number, moving
     const exit = next ? smoothstep(next.start - 0.028, next.start + 0.028, progress) : 0
     const opacity = moving ? enter * (1 - exit) : Number(index === active)
     const offset = moving ? (1 - enter - exit) * 19 : 0
-    stage.style.setProperty(`--chapter-${index}-opacity`, String(opacity))
-    stage.style.setProperty(`--chapter-${index}-offset`, `${offset}px`)
+    const opacityStr = opacity <= 0.002 ? '0' : opacity >= 0.998 ? '1' : opacity.toFixed(3)
+    const transformStr = `translate3d(0, ${offset.toFixed(2)}px, 0)`
+    for (const el of nodes.chapters[index]) {
+      el.style.opacity = opacityStr
+      el.style.transform = transformStr
+    }
   })
 }
 
-function chapterStyle(index: number) {
+function initialChapterStyle(index: number) {
   return {
-    opacity: `var(--chapter-${index}-opacity, ${index === 0 ? 1 : 0})`,
-    transform: `translate3d(0, var(--chapter-${index}-offset, 0px), 0)`,
+    opacity: index === 0 ? 1 : 0,
+    transform: 'translate3d(0, 0px, 0)',
   }
 }
 
@@ -123,6 +144,8 @@ export function MotionTrackShowcase({
     const container = canvasRef.current!
     const framing = framingRef.current!
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const stageNodes = getStageNodes(stage)
+    let span = runway(section, stage)
     let frame = 0
     let settle = 0
     let visible = false
@@ -141,7 +164,7 @@ export function MotionTrackShowcase({
       const manual = motion.matches
       progress = manual
         ? chapters[activeRef.current].still
-        : Math.max(0, Math.min(1, -section.getBoundingClientRect().top / runway(section, stage)))
+        : Math.max(0, Math.min(1, -section.getBoundingClientRect().top / span))
       const index = manual ? activeRef.current : chapters.reduce(
         (current, chapter, next) => progress >= chapter.start ? next : current, 0,
       )
@@ -157,11 +180,11 @@ export function MotionTrackShowcase({
         lastPaintedProgress = progress
         lastPaintedActive = activeRef.current
         lastPaintedManual = manual
-        paintStage(stage, progress, index, !manual, manual)
+        paintStage(stageNodes, progress, index, !manual, manual)
         window.clearTimeout(settle)
         // Bring the selected caption to full contrast when a reader stops in a crossfade.
         if (!manual && chapters.some(chapter => Math.abs(progress - chapter.start) < 0.028 && chapter.start > 0)) {
-          settle = window.setTimeout(() => paintStage(stage, progress, index, false, false), 160)
+          settle = window.setTimeout(() => paintStage(stageNodes, progress, index, false, false), 160)
         }
       }
       sceneRef.current?.setProgress(progress)
@@ -184,8 +207,11 @@ export function MotionTrackShowcase({
       setView('static')
     }
 
-    function enter() {
-      if (!visible || disposed || unavailable || sceneRef.current || !factory) return
+    let prewarmTimer = 0
+    let idleId = 0
+
+    function enter(warmOnly = false) {
+      if ((!visible && !warmOnly) || disposed || unavailable || sceneRef.current || !factory) return
       try {
         const scene = factory(container, framing, latestTheme.current, () => {
           if (!disposed && !unavailable) setView('scene')
@@ -200,11 +226,39 @@ export function MotionTrackShowcase({
           pendingRep.current = false
           scene.triggerRep()
         }
-        scene.setActive(!document.hidden && !pausedRef.current)
+        scene.setActive(visible && !document.hidden && !pausedRef.current)
       } catch {
         sceneUnavailable()
       }
     }
+
+    function ensureFactory(warmOnly = false) {
+      if (factory) {
+        enter(warmOnly)
+        return
+      }
+      if (requested) return
+      requested = true
+      void import('./motionTrackModel').then(module => {
+        factory = module.createMotionTrackScene
+        enter(warmOnly)
+      }).catch(() => {
+        if (!disposed) sceneUnavailable()
+      })
+    }
+
+    // Pre-warm Three.js + shader compilation once while the visitor is idle at the top of the page,
+    // then immediately sleep at 0% GPU until #showcase actually enters view. This eliminates the
+    // 100–300ms mid-scroll freeze when swiping into #showcase on mobile CPUs.
+    prewarmTimer = window.setTimeout(() => {
+      if (disposed || unavailable || sceneRef.current) return
+      const runWarm = () => { if (!disposed && !unavailable && !sceneRef.current) ensureFactory(true) }
+      if ('requestIdleCallback' in window) {
+        idleId = window.requestIdleCallback(runWarm, { timeout: 1800 })
+      } else {
+        runWarm()
+      }
+    }, 900)
 
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting
@@ -220,19 +274,11 @@ export function MotionTrackShowcase({
       cancelAnimationFrame(frame)
       readScroll()
       sceneRef.current?.setActive(!document.hidden && !pausedRef.current)
-      if (factory) enter()
-      else if (!requested) {
-        requested = true
-        void import('./motionTrackModel').then(module => {
-          factory = module.createMotionTrackScene
-          enter()
-        }).catch(() => {
-          if (!disposed) sceneUnavailable()
-        })
-      }
-    })
+      ensureFactory(false)
+    }, { rootMargin: '250px 0px 250px 0px' })
 
     function updateSize() {
+      span = runway(section, stage)
       sceneRef.current?.resize()
       scheduleScroll()
     }
@@ -261,6 +307,8 @@ export function MotionTrackShowcase({
 
     return () => {
       disposed = true
+      window.clearTimeout(prewarmTimer)
+      if (idleId && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleId)
       cancelAnimationFrame(frame)
       window.clearTimeout(settle)
       intersection.disconnect()
@@ -316,7 +364,7 @@ export function MotionTrackShowcase({
     if (reduced) {
       activeRef.current = index
       setActiveBeat(index)
-      paintStage(stage, progress, index, false, true)
+      paintStage(getStageNodes(stage), progress, index, false, true)
       sceneRef.current?.setProgress(progress)
       return
     }
@@ -395,7 +443,7 @@ export function MotionTrackShowcase({
       <div
         ref={stageRef}
         data-motiontrack-stage
-        className="sticky top-0 isolate h-[100dvh] w-full overflow-hidden text-[var(--ink)] [--studio-x:50%] lg:[--studio-x:62%]"
+        className="sticky top-0 isolate h-[100svh] w-full overflow-hidden text-[var(--ink)] [--studio-x:50%] lg:[--studio-x:62%]"
       >
         <div
           aria-hidden="true"
@@ -425,8 +473,9 @@ export function MotionTrackShowcase({
                 <h3
                   key={item.id}
                   id={`showcase-${item.id}-title`}
+                  data-chapter-index={index}
                   aria-hidden={activeBeat !== index}
-                  style={chapterStyle(index)}
+                  style={initialChapterStyle(index)}
                   className="col-start-1 row-start-1 self-start font-serif text-[clamp(2rem,4.6vw,4.125rem)] leading-none font-normal tracking-[-0.02em] will-change-[opacity,transform] [@media(max-height:440px)]:text-2xl"
                 >
                   {item.title}
@@ -483,7 +532,7 @@ export function MotionTrackShowcase({
                 }}
                 className="relative min-h-0 min-w-0 touch-pan-y overflow-hidden select-none data-[cursor=DRAG]:cursor-grab data-[cursor=ORBIT]:cursor-grabbing"
               >
-                <div ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 [mask-image:linear-gradient(#000_92%,transparent)]" />
+                <div ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0" />
                 {view !== 'scene' && (
                   <img
                     src={`${import.meta.env.BASE_URL}showcase/motiontrack.avif`}
@@ -499,8 +548,9 @@ export function MotionTrackShowcase({
               </div>
 
               <p
+                data-scroll-hint
                 className="pointer-events-none hidden items-center gap-1.5 justify-self-center text-[10px] font-medium text-[var(--muted)] motion-safe:max-lg:flex"
-                style={{ opacity: 'var(--scroll-hint, 1)' }}
+                style={{ opacity: 1 }}
               >
                 <ArrowDown size={12} aria-hidden="true" />
                 Scroll to explore
@@ -512,9 +562,10 @@ export function MotionTrackShowcase({
                 <article
                   key={item.id}
                   id={`showcase-${item.id}`}
+                  data-chapter-index={index}
                   aria-labelledby={`showcase-${item.id}-title`}
                   aria-hidden={activeBeat !== index}
-                  style={chapterStyle(index)}
+                  style={initialChapterStyle(index)}
                   className={`col-start-1 row-start-1 min-w-0 self-center px-3.5 py-2.5 will-change-[opacity,transform] sm:px-5 lg:p-6 [@media(max-height:440px)]:py-2 ${activeBeat !== index ? 'pointer-events-none' : ''}`}
                 >
                   <p className="flex items-center gap-2 font-mono text-[10px] leading-tight tracking-[0.12em] text-[var(--accent-fg)] uppercase lg:text-[11px]">
@@ -536,8 +587,9 @@ export function MotionTrackShowcase({
               <div className="flex items-stretch gap-1.5">
                 <div className="relative w-px bg-[var(--hairline)]" aria-hidden="true">
                   <div
-                    className="absolute inset-0 origin-top bg-[var(--accent)]"
-                    style={{ transform: 'scaleY(var(--story-progress, 0))' }}
+                    data-story-progress
+                    className="absolute inset-0 origin-top bg-[var(--accent)] will-change-transform"
+                    style={{ transform: 'scaleY(0)' }}
                   />
                 </div>
                 <div className="grid gap-0.5">{chapterButtons()}</div>
@@ -571,8 +623,9 @@ export function MotionTrackShowcase({
               </div>
             </div>
             <p
+              data-scroll-hint
               className="pointer-events-none hidden items-center gap-1.5 px-2 text-xs font-medium whitespace-nowrap text-[var(--muted)] motion-safe:lg:flex"
-              style={{ opacity: 'var(--scroll-hint, 1)' }}
+              style={{ opacity: 1 }}
             >
               <ArrowDown size={12} aria-hidden="true" />
               Scroll to explore

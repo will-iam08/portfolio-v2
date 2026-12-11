@@ -15,10 +15,14 @@ export function useSmoothScroll(locked = false): (target: HTMLElement | number) 
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    // Only run Lenis on desktop fine-pointer devices (mouse/trackpad). Mobile touch devices
+    // already have hardware-composited inertial scrolling; keeping Lenis off eliminates a
+    // permanent background RAF loop and touch listener overhead on phones.
+    const desktopPointer = window.matchMedia('(hover: hover) and (pointer: fine)')
 
     function update() {
       lenis.current?.destroy()
-      lenis.current = preference.matches ? null : new Lenis({
+      lenis.current = preference.matches || !desktopPointer.matches ? null : new Lenis({
         autoRaf: true,
         lerp: 0.13,
         wheelMultiplier: 1.0,
@@ -31,8 +35,10 @@ export function useSmoothScroll(locked = false): (target: HTMLElement | number) 
 
     update()
     preference.addEventListener('change', update)
+    desktopPointer.addEventListener('change', update)
     return () => {
       preference.removeEventListener('change', update)
+      desktopPointer.removeEventListener('change', update)
       lenis.current?.destroy()
       lenis.current = null
     }

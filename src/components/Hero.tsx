@@ -82,7 +82,7 @@ export function Hero({ copied, onCopyEmail, onScrollDown }: HeroProps) {
       id="top"
       tabIndex={-1}
       aria-labelledby="hero-title"
-      className="relative flex min-h-[92dvh] flex-col"
+      className="relative flex min-h-[92svh] flex-col"
     >
       <div className="mx-auto flex w-full max-w-[84rem] flex-1 flex-col px-5 pt-3 pb-0 sm:px-8 lg:px-12">
         {/* On a phone the status drops to its own line, so no separator is ever left dangling. */}

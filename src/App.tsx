@@ -111,7 +111,7 @@ function ShowcaseSkeleton() {
       tabIndex={-1}
       aria-busy="true"
       aria-label="MotionTrack 3D showcase"
-      className="stage-skeleton relative isolate flex min-h-[100dvh] w-full items-center justify-center overflow-hidden"
+      className="stage-skeleton relative isolate flex min-h-[100svh] w-full items-center justify-center overflow-hidden"
     >
       <div aria-hidden="true" className="stage-skeleton__sheen absolute inset-0" />
       <p role="status" className="relative inline-flex items-center gap-3 font-serif text-xl text-muted italic">

@@ -214,6 +214,32 @@ export function ProjectsSection({ projects, onSelectProject, onJumpTo3D, paused 
   const canHover = useCanHover()
   const [touchVisibleIds, setTouchVisibleIds] = useState<string[]>([])
   const [focusedId, setFocusedId] = useState<string | null>(null)
+  const [touchScrollSettled, setTouchScrollSettled] = useState(true)
+
+  // On touch devices, wait until scrolling pauses briefly before starting inline H.264 video
+  // decoding so flicking past Projects stays locked at 60/120fps without decoder spikes.
+  useEffect(() => {
+    if (canHover) return
+    let timer = 0
+    let settled = true
+    function onScroll() {
+      if (settled) {
+        settled = false
+        setTouchScrollSettled(false)
+      }
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        settled = true
+        setTouchScrollSettled(true)
+      }, 280)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [canHover])
+
   const handleTouchInViewChange = useCallback((id: string, visible: boolean) => {
     setTouchVisibleIds(current => {
       if (visible) {
@@ -227,7 +253,7 @@ export function ProjectsSection({ projects, onSelectProject, onJumpTo3D, paused 
   const handleFocusChange = useCallback((id: string, focused: boolean) => {
     setFocusedId(current => (focused ? id : current === id ? null : current))
   }, [])
-  const touchActiveId = !canHover && focusedId === null ? (touchVisibleIds.at(-1) ?? null) : null
+  const touchActiveId = !canHover && touchScrollSettled && focusedId === null ? (touchVisibleIds.at(-1) ?? null) : null
 
   return (
     <section id="projects" tabIndex={-1} aria-labelledby="projects-title" className="relative">

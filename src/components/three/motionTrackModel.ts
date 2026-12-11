@@ -86,10 +86,13 @@ function drawOled(ctx: CanvasRenderingContext2D, reps: number, synced: boolean, 
   ctx.fillText('/12', 284, 391)
 }
 
-function studioEnvironment(own: OwnResource) {
-  const map = paintTexture(own, 512, 256, ctx => {
+function studioEnvironment(own: OwnResource, compact = false) {
+  const w = compact ? 256 : 512
+  const h = compact ? 128 : 256
+  const s = compact ? 0.5 : 1
+  const map = paintTexture(own, w, h, ctx => {
     ctx.fillStyle = '#2c3138'
-    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillRect(0, 0, w, h)
     const softboxes = [
       [89, 50, 113, 71, '#ffffff'],
       [349, 78, 62, 121, '#edf3fa'],
@@ -97,10 +100,10 @@ function studioEnvironment(own: OwnResource) {
       [450, 177, 62, 24, '#c0c9d4'],
     ] as const
     for (const [x, y, width, height, color] of softboxes) {
-      ctx.shadowBlur = 22
+      ctx.shadowBlur = 22 * s
       ctx.shadowColor = color
       ctx.fillStyle = color
-      ctx.fillRect(x, y, width, height)
+      ctx.fillRect(x * s, y * s, width * s, height * s)
     }
   })
   map.mapping = THREE.EquirectangularReflectionMapping
@@ -309,8 +312,14 @@ export function createMotionTrackScene(
   container: HTMLElement, framing: HTMLElement, initialTheme: Theme, onFirstFrame: () => void,
   options: { onRepChange?: (reps: number) => void } = {},
 ) {
+  const coarsePointer = window.matchMedia('(pointer: coarse)')
+  const useMsaa = !coarsePointer.matches
   const canvas = document.createElement('canvas')
-  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' })
+  const gl = canvas.getContext('webgl2', {
+    alpha: true,
+    antialias: useMsaa,
+    powerPreference: coarsePointer.matches ? 'default' : 'high-performance',
+  })
   if (!gl) throw new Error('WebGL 2 is unavailable')
 
   const resources = new Set<{ dispose(): void }>()
@@ -337,7 +346,13 @@ export function createMotionTrackScene(
   }
 
   try {
-    const output = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true, powerPreference: 'high-performance' })
+    const output = new THREE.WebGLRenderer({
+      canvas,
+      context: gl,
+      alpha: true,
+      antialias: useMsaa,
+      powerPreference: coarsePointer.matches ? 'default' : 'high-performance',
+    })
     renderer = output
     output.setClearColor(0, 0)
     output.toneMapping = THREE.ACESFilmicToneMapping
@@ -358,7 +373,7 @@ export function createMotionTrackScene(
 
     const pmrem = new THREE.PMREMGenerator(output)
     try {
-      scene.environment = own(pmrem.fromEquirectangular(studioEnvironment(own))).texture
+      scene.environment = own(pmrem.fromEquirectangular(studioEnvironment(own, coarsePointer.matches))).texture
     } finally {
       pmrem.dispose()
     }
@@ -592,9 +607,12 @@ export function createMotionTrackScene(
         }
       }
 
-      const wave = Math.floor(heroTime * 6 + turns * 24 + repTime * 26)
+      const isMobileCoarse = coarsePointer.matches
+      const waveRate = isMobileCoarse ? 2 : 6
+      const wave = Math.floor(heroTime * waveRate + turns * 24 + repTime * 26)
       const effort = Math.round(bend * 20)
-      if (reps !== lastReps || linked !== lastSynced || wave !== lastWave || effort !== lastEffort) {
+      const scrollingFast = isMobileCoarse && Math.abs(scrollSpring.value - targetProgress) > 0.015
+      if (!scrollingFast && (reps !== lastReps || linked !== lastSynced || wave !== lastWave || effort !== lastEffort)) {
         drawOled(display.ctx, reps, linked, wave * 0.31, effort / 20)
         displayMap.needsUpdate = true
         lastReps = reps
@@ -679,8 +697,12 @@ export function createMotionTrackScene(
       if (disposed) return
       const nextWidth = Math.max(1, container.clientWidth)
       const nextHeight = Math.max(1, container.clientHeight)
-      const nextRatio = Math.min(window.devicePixelRatio || 1, 1.5)
-      if (nextWidth !== width || nextHeight !== height || nextRatio !== ratio) {
+      const maxDpr = coarsePointer.matches ? 1.25 : 1.5
+      const nextRatio = Math.min(window.devicePixelRatio || 1, maxDpr)
+      // On mobile browsers, ignore small height-only jitters (< 80px) so address-bar motion
+      // never triggers mid-scroll WebGL framebuffer reallocations.
+      const heightChanged = !coarsePointer.matches || width === 0 || Math.abs(nextHeight - height) > 80
+      if (nextWidth !== width || (nextHeight !== height && heightChanged) || nextRatio !== ratio) {
         width = nextWidth
         height = nextHeight
         ratio = nextRatio
@@ -729,6 +751,9 @@ export function createMotionTrackScene(
     container.append(canvas)
     resize()
     setTheme(initialTheme)
+    // Pre-compile all WebGL2 shaders and render the initial still frame immediately during idle
+    // pre-warm so entering #showcase mid-scroll never stalls the main thread.
+    pose(0)
 
     return {
       canvas,

@@ -409,6 +409,15 @@ html[data-scroll-locked] {
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
   }
+  /* Mobile GPUs pay a heavy offscreen readback + blur pass for sticky backdrop-filter on every
+     scroll frame. Use a crisp near-opaque bar on touch/narrow viewports instead. */
+  @media (hover: none), (pointer: coarse), (max-width: 47.999rem) {
+    [data-scrolled='true'] > .nav-bar {
+      background: color-mix(in srgb, var(--paper) 96%, transparent);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
   @media (prefers-reduced-transparency: reduce) {
     [data-scrolled='true'] > .nav-bar {
       background: var(--paper);
@@ -777,6 +786,14 @@ html[data-scroll-locked] {
       rgb(var(--theatre-mood, 212 163 89) / 0.03) 50%,
       transparent 82%
     );
+  }
+  @media (hover: none), (pointer: coarse) {
+    .theatre-light::after {
+      display: none;
+    }
+    .poster-frame {
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 14px 24px -18px rgb(0 0 0 / 0.85);
+    }
   }
 
   /* Control bar: hairline rules, small mono tabs. The underline under the current tab is a shared

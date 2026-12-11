@@ -336,32 +336,32 @@ export const hardwareSpecs: HardwareSpec[] = [
   {
     id: 'cover', label: 'Shell', shortLabel: 'Shell',
     spec: 'Matte white 3D-printed PLA',
-    detail: 'The printed lid sits on a base with integrated pass-through strap lugs.',
+    detail: 'The PLA shell encloses the ESP32 and exposes the lower USB-C recharge slot. Side lugs guide the strap.',
   },
   {
     id: 'oled', label: 'SSD1306 OLED', shortLabel: 'OLED',
     spec: 'I²C GPIO 21/22 · Live rep count',
-    detail: 'The monochrome display shows reps on the wearable during a set.',
+    detail: 'The monochrome OLED shows the running rep count and Bluetooth sync status during a set.',
   },
   {
     id: 'logic', label: 'ESP32-WROOM', shortLabel: 'ESP32',
     spec: 'On-device rep detection · Bluetooth LE',
-    detail: 'The controller reads the IMU, drives the display, and sends rep events over BLE.',
+    detail: 'Inside the shell, the controller reads the IMU, counts reps, and sends rep events over Bluetooth LE.',
   },
   {
     id: 'imu', label: 'MPU6050', shortLabel: 'MPU6050',
-    spec: 'I²C GPIO 32/33 · 6-axis accel + gyro',
-    detail: 'The firmware uses motion from the forearm to check each rep’s range and timing.',
+    spec: 'I²C GPIO 32/33 · 6-axis IMU',
+    detail: 'The accelerometer and gyroscope track forearm motion so firmware can check each rep’s range and timing.',
   },
   {
-    id: 'battery', label: 'Power', shortLabel: 'LiPo',
-    spec: 'LiPo concept · 9 V bench prototype',
-    detail: 'The team tested the prototype with a 9 V battery and a breadboard regulator.',
+    id: 'battery', label: 'LiPo Battery', shortLabel: 'LiPo',
+    spec: '3.7 V pouch · USB-C recharge',
+    detail: 'The concept’s pouch cell powers the ESP32. A dedicated USB-C charger board recharges the cell.',
   },
   {
     id: 'strap', label: 'Strap', shortLabel: 'Strap',
-    spec: 'Single pass-through woven forearm strap',
-    detail: 'One centered woven band feeds through the two printed lugs.',
+    spec: 'Woven pass-through forearm band',
+    detail: 'The woven band threads through both printed lugs and adjusts at the buckle for a snug forearm fit.',
   },
 ]
 
@@ -381,7 +381,7 @@ export const showcaseBeats: ShowcaseBeat[] = [
     index: '02',
     kicker: 'Exploded assembly',
     title: 'Hardware & I²C Architecture',
-    body: 'The ESP32-WROOM reads the MPU6050 on GPIO 32/33 and drives the OLED on GPIO 21/22. The 3D concept includes a LiPo pouch and USB-C. The team prototype used a 9 V battery and a breadboard regulator.',
+    body: 'The enclosed ESP32-WROOM reads the MPU6050 on GPIO 32/33 and drives the OLED on GPIO 21/22. The 3D concept includes a LiPo pouch with a dedicated battery USB-C recharge port. The team prototype used a 9 V battery and a breadboard regulator.',
     telemetryLabel: 'Wired buses',
     telemetryValue: 'I²C · 32/33 + 21/22',
     chips: ['ESP32-WROOM', 'I²C', 'Bluetooth LE'],

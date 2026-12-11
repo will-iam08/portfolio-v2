@@ -15,10 +15,16 @@ type MotionTrackShowcaseProps = {
 }
 
 type Workbench = { explode: 0 | 1 | null; part: HardwarePartId }
+type TouchPoint = { x: number; y: number }
 const initialWorkbench: Workbench = { explode: null, part: 'all' }
+const minZoom = 0.85
+const maxZoom = 2.4
+const zoomStep = 0.2
 const panel = 'border border-[var(--hairline)] bg-[var(--elevated)]'
 const pressed = 'aria-pressed:bg-[var(--ink)] aria-pressed:text-[var(--paper)]'
-const hardwareButton = `inline-flex min-h-9 items-center justify-center gap-2 px-2.5 font-mono text-[11px] font-medium whitespace-nowrap text-[color-mix(in_srgb,var(--ink)_82%,var(--muted))] hover:bg-[color-mix(in_srgb,var(--ink)_9%,transparent)] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-50 ${pressed}`
+const hardwareButton = `inline-flex min-h-9 items-center justify-center font-mono text-[11px] font-medium whitespace-nowrap text-[color-mix(in_srgb,var(--ink)_82%,var(--muted))] hover:bg-[color-mix(in_srgb,var(--ink)_9%,transparent)] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-50 ${pressed}`
+const workbenchButton = `${hardwareButton} px-2 sm:px-2.5`
+const zoomButton = `${hardwareButton} w-7 sm:w-8`
 
 const chapters = [
   { label: 'Wearable', start: 0, still: 0.133 },
@@ -34,6 +40,11 @@ function smoothstep(start: number, end: number, value: number) {
 
 function runway(section: HTMLElement, stage: HTMLElement) {
   return Math.max(1, section.offsetHeight - stage.offsetHeight)
+}
+
+function pinchSpan(touches: Map<number, TouchPoint>) {
+  const [first, second] = touches.values()
+  return Math.max(1, Math.hypot(first.x - second.x, first.y - second.y))
 }
 
 type StageNodes = {
@@ -93,7 +104,10 @@ export function MotionTrackShowcase({
   const activeRef = useRef(0)
   const retainChapter = useRef(false)
   const dragRef = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
+  const touchPointers = useRef(new Map<number, TouchPoint>())
+  const pinchDistance = useRef(0)
   const orbitOffset = useRef({ yaw: 0, pitch: 0 })
+  const latestZoom = useRef(1)
   const pendingRep = useRef(false)
   const lastCommand = useRef<number | undefined>(undefined)
   const explodeButtonRef = useRef<HTMLButtonElement>(null)
@@ -104,13 +118,22 @@ export function MotionTrackShowcase({
   const latestWorkbench = useRef(workbench)
   const [dragging, setDragging] = useState(false)
   const [hasOrbit, setHasOrbit] = useState(false)
+  const [zoom, setZoom] = useState(1)
   const [reps, setReps] = useState(8)
   const dark = theme === 'dark'
   const selectedSpec = hardwareSpecs.find(({ id }) => id === workbench.part)
   const exploded = workbench.part !== 'all' || (workbench.explode === null ? activeBeat === 1 : workbench.explode === 1)
-  const canReset = hasOrbit || workbench.explode !== null || workbench.part !== 'all'
+  const canReset = hasOrbit || workbench.explode !== null || workbench.part !== 'all' || Math.abs(zoom - 1) > 0.02
   const commandNonce = externalCommand?.nonce
   const commandAction = externalCommand?.action
+
+  const updateZoom = useCallback((value: number) => {
+    const next = Math.max(minZoom, Math.min(maxZoom, value))
+    if (next === latestZoom.current) return
+    latestZoom.current = next
+    sceneRef.current?.setZoom(next)
+    setZoom(next)
+  }, [])
 
   useLayoutEffect(() => {
     latestTheme.current = theme
@@ -222,6 +245,7 @@ export function MotionTrackShowcase({
         scene.setProgress(progress)
         scene.setExplodeOverride(latestWorkbench.current.explode)
         scene.setFocusedPart(latestWorkbench.current.part)
+        scene.setZoom(latestZoom.current)
         if (pendingRep.current) {
           pendingRep.current = false
           scene.triggerRep()
@@ -300,6 +324,13 @@ export function MotionTrackShowcase({
       sceneRef.current?.setActive(visible && !document.hidden && !pausedRef.current)
     }
 
+    function zoomOnWheel(event: WheelEvent) {
+      if (!event.ctrlKey || !sceneRef.current) return
+      event.preventDefault()
+      updateZoom(latestZoom.current * Math.exp(-event.deltaY * 0.008))
+    }
+
+    framing.addEventListener('wheel', zoomOnWheel, { passive: false })
     window.addEventListener('scroll', scheduleScroll, { passive: true })
     window.addEventListener('resize', updateSize, { passive: true })
     document.addEventListener('visibilitychange', updateVisibility)
@@ -313,13 +344,14 @@ export function MotionTrackShowcase({
       window.clearTimeout(settle)
       intersection.disconnect()
       resize.disconnect()
+      framing.removeEventListener('wheel', zoomOnWheel)
       window.removeEventListener('scroll', scheduleScroll)
       window.removeEventListener('resize', updateSize)
       document.removeEventListener('visibilitychange', updateVisibility)
       motion.removeEventListener('change', updateMotion)
       releaseScene()
     }
-  }, [])
+  }, [updateZoom])
 
   const simulateRep = useCallback(() => {
     const scene = sceneRef.current
@@ -342,7 +374,8 @@ export function MotionTrackShowcase({
   const resetWorkbench = useCallback(() => {
     recenterOrbit()
     setWorkbench(initialWorkbench)
-  }, [recenterOrbit])
+    updateZoom(1)
+  }, [recenterOrbit, updateZoom])
 
   useEffect(() => {
     if (commandNonce === undefined || commandNonce === lastCommand.current) return
@@ -372,16 +405,40 @@ export function MotionTrackShowcase({
   }
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || event.button !== 0 || view !== 'scene' || !sceneRef.current) return
+    const scene = sceneRef.current
+    if (event.button !== 0 || view !== 'scene' || !scene) return
+    const touches = touchPointers.current
+    const point = { x: event.clientX, y: event.clientY }
+    if (event.pointerType === 'touch') {
+      if (touches.size === 2 || (dragRef.current && touches.size === 0)) return
+      touches.set(event.pointerId, point)
+    } else if (!event.isPrimary || dragRef.current || touches.size) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+    if (touches.size === 2) {
+      pinchDistance.current = pinchSpan(touches)
+      dragRef.current = null
+    } else {
+      dragRef.current = { id: event.pointerId, ...point, moved: false }
+    }
     setDragging(true)
-    sceneRef.current.setPointer(0, 0)
+    scene.setPointer(0, 0)
   }
 
   function movePointer(event: PointerEvent<HTMLDivElement>) {
     const scene = sceneRef.current
     if (!scene) return
+    const touches = touchPointers.current
+    const point = touches.get(event.pointerId)
+    if (point) {
+      point.x = event.clientX
+      point.y = event.clientY
+      if (touches.size === 2) {
+        const distance = pinchSpan(touches)
+        updateZoom(latestZoom.current * distance / pinchDistance.current)
+        pinchDistance.current = distance
+        return
+      }
+    }
     const drag = dragRef.current
     if (drag?.id === event.pointerId) {
       const x = event.clientX - drag.x
@@ -409,9 +466,11 @@ export function MotionTrackShowcase({
   }
 
   function finishDrag(event: PointerEvent<HTMLDivElement>) {
-    if (dragRef.current?.id !== event.pointerId) return
-    dragRef.current = null
-    setDragging(false)
+    const touches = touchPointers.current
+    if (!touches.delete(event.pointerId) && dragRef.current?.id !== event.pointerId) return
+    const [remaining] = touches
+    dragRef.current = remaining ? { id: remaining[0], ...remaining[1], moved: false } : null
+    setDragging(Boolean(remaining))
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
 
@@ -438,7 +497,7 @@ export function MotionTrackShowcase({
       id="showcase"
       tabIndex={-1}
       aria-labelledby="motiontrack-heading"
-      className={`relative w-full bg-[var(--paper)] ${reduced ? '' : 'min-h-[340vh] lg:min-h-[440vh]'}`}
+      className={`relative w-full scroll-mt-[calc(-1*var(--anchor-offset))] bg-[var(--paper)] ${reduced ? '' : 'min-h-[340vh] lg:min-h-[440vh]'}`}
     >
       <div
         ref={stageRef}
@@ -486,7 +545,7 @@ export function MotionTrackShowcase({
 
           <div className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-y-2 lg:grid-cols-[clamp(15rem,23vw,22rem)_minmax(0,1fr)_3.5rem] lg:grid-rows-1 lg:gap-x-[clamp(1rem,2vw,2.75rem)]">
             <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-1 lg:col-start-2 lg:row-start-1">
-              <div role="group" aria-label="3D workbench" className={`flex max-w-full divide-x divide-[var(--hairline)] justify-self-end ${panel}`}>
+              <div role="group" aria-label="3D workbench" className={`flex max-w-full flex-wrap justify-end divide-x divide-[var(--hairline)] justify-self-end ${panel}`}>
                 <button
                   ref={explodeButtonRef}
                   type="button"
@@ -496,29 +555,56 @@ export function MotionTrackShowcase({
                     setWorkbench({ explode: exploded ? 0 : 1, part: 'all' })
                     onSound?.(exploded ? 'toggleOff' : 'toggleOn')
                   }}
-                  className={hardwareButton}
+                  className={workbenchButton}
                 >
                   {exploded ? 'Assemble' : 'Explode'}
                 </button>
-                <button type="button" data-cursor="REP" disabled={view !== 'scene'} onClick={simulateRep} className={hardwareButton}>
+                <button type="button" data-cursor="REP" disabled={view !== 'scene'} onClick={simulateRep} className={`${workbenchButton} gap-1.5 sm:gap-2`}>
                   Simulate Rep
-                  <span aria-hidden="true" className="border-l border-[var(--hairline)] pl-2 tabular-nums text-[var(--accent-fg)]">
+                  <span aria-hidden="true" className="border-l border-[var(--hairline)] pl-1.5 tabular-nums text-[var(--accent-fg)] sm:pl-2">
                     {String(reps).padStart(2, '0')}/12
                   </span>
                 </button>
-                {canReset && (
-                  <button type="button" onClick={() => {
+                <div role="group" aria-label="Zoom" className="flex items-stretch">
+                  <button
+                    type="button"
+                    aria-label="Zoom out"
+                    disabled={view !== 'scene' || zoom <= minZoom}
+                    onClick={() => updateZoom(latestZoom.current - zoomStep)}
+                    className={zoomButton}
+                  >
+                    <span aria-hidden="true" className="text-sm">−</span>
+                  </button>
+                  <output aria-label="Zoom level" aria-live="off" className="grid w-9 place-items-center font-mono text-[10px] tabular-nums text-[var(--muted)]">
+                    {zoom.toFixed(2).replace(/0$/, '')}×
+                  </output>
+                  <button
+                    type="button"
+                    aria-label="Zoom in"
+                    disabled={view !== 'scene' || zoom >= maxZoom}
+                    onClick={() => updateZoom(latestZoom.current + zoomStep)}
+                    className={zoomButton}
+                  >
+                    <span aria-hidden="true" className="text-sm">+</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  disabled={!canReset}
+                  onClick={() => {
                     explodeButtonRef.current?.focus({ preventScroll: true })
                     resetWorkbench()
-                  }} className={hardwareButton}>
-                    Reset
-                  </button>
-                )}
+                  }}
+                  className={workbenchButton}
+                >
+                  Reset
+                </button>
                 <span role="status" className="sr-only">{reps} of 12 reps</span>
               </div>
 
               <div
                 ref={framingRef}
+                data-lenis-prevent-wheel
                 data-cursor={view === 'scene' ? (dragging ? 'ORBIT' : 'DRAG') : undefined}
                 onPointerDown={startDrag}
                 onPointerMove={movePointer}
@@ -599,11 +685,16 @@ export function MotionTrackShowcase({
 
           <footer className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1.5 border-t border-[var(--hairline)] pt-2 sm:gap-x-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
             <div className="col-span-2 min-w-0 lg:col-span-1">
-              <p role="status" className="mb-1.5 font-mono text-[11px] leading-tight text-[var(--muted)]">
-                {selectedSpec ? (
-                  <><span className="text-[var(--ink)]">{selectedSpec.label}</span> · {selectedSpec.spec}</>
-                ) : 'Select a component'}
-              </p>
+              <div role="status" className="mb-1.5">
+                <p className="font-mono text-[11px] leading-tight text-[var(--muted)]">
+                  {selectedSpec ? (
+                    <><span className="text-[var(--ink)]">{selectedSpec.label}</span> · {selectedSpec.spec}</>
+                  ) : 'Select a component to inspect · Drag to orbit · Pinch or +/- to zoom'}
+                </p>
+                {selectedSpec && (
+                  <p className="mt-1 max-w-[56ch] text-[12px] leading-[1.45] text-[var(--ink)]/82 sm:text-[12.5px]">{selectedSpec.detail}</p>
+                )}
+              </div>
               <div role="group" aria-label="Hardware components" className={`grid w-full grid-cols-6 divide-x divide-[var(--hairline)] sm:flex sm:w-fit ${panel}`}>
                 {hardwareSpecs.map(part => (
                   <button
@@ -615,7 +706,7 @@ export function MotionTrackShowcase({
                       setWorkbench(current => ({ ...current, part: current.part === part.id ? 'all' : part.id }))
                       onSound?.('tick')
                     }}
-                    className={`${hardwareButton} max-sm:px-0.5`}
+                    className={`${hardwareButton} px-0.5 sm:px-2.5`}
                   >
                     {part.shortLabel}
                   </button>

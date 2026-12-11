@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-const labels = new Set(['PLAY', 'INSPECT', 'SCREEN', 'VIEW', 'COPY', 'OPEN', 'DRAG', 'ORBIT', 'REP', 'SOUND', 'FILTER', 'NOTE'])
+const labels = new Set(['PLAY', 'INSPECT', 'SCREEN', 'VIEW', 'REEL', 'COPY', 'OPEN', 'DRAG', 'ORBIT', 'REP', 'SOUND', 'FILTER', 'NOTE'])
 const frequency = 29
 const RING_POOL_SIZE = 4
 const EASE_OUT_EXPO = 'cubic-bezier(0.22, 1, 0.36, 1)'

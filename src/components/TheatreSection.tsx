@@ -373,7 +373,7 @@ function ControlBar({ program, view, counts, onProgram, onView }: {
               key={item.id}
               type="button"
               aria-pressed={active}
-              data-cursor="FILTER"
+              data-cursor="REEL"
               onClick={() => onProgram(item.id)}
               className="tab"
             >
@@ -404,7 +404,7 @@ function ControlBar({ program, view, counts, onProgram, onView }: {
               key={item.id}
               type="button"
               aria-pressed={active}
-              data-cursor="FILTER"
+              data-cursor="VIEW"
               onClick={() => onView(item.id)}
               className="tab"
             >

@@ -238,20 +238,20 @@ function makeBusPair(
   const curve = new THREE.CubicBezierCurve3()
   const sample = new THREE.Vector3()
   const departure = new THREE.Vector3(0.55, 0.37, 0.12)
-  const arrival = new THREE.Vector3(-0.39, -0.12, 0.24)
-  const wires = start.map(([x, y, z], index) => {
+  const arrival = new THREE.Vector3(-0.39, 0.22, 0.24)
+  const wires = start.map((fromPin, index) => {
     const geometry = own(new THREE.BufferGeometry())
     const vertices = new THREE.BufferAttribute(new Float32Array((points + 1) * 3), 3).setUsage(THREE.DynamicDrawUsage)
     geometry.setAttribute('position', vertices)
     const wire = new THREE.Line(geometry, material)
     wire.frustumCulled = false
     group.add(wire)
-    return { fromPin: [x, y + 0.045, z] as const, toPin: end[index], vertices }
+    return { fromPin, toPin: end[index], vertices }
   })
-  function update(open: number) {
+  function update(open: number, emphasis = 1) {
     group.visible = open > 0.06
     if (!group.visible) return
-    material.opacity = 0.78 * smoothstep(open, 0.06, 0.7)
+    material.opacity = Math.min(1, 0.78 * smoothstep(open, 0.06, 0.7) * emphasis)
     from.updateMatrix()
     to.updateMatrix()
     for (const { fromPin, toPin, vertices } of wires) {
@@ -285,8 +285,32 @@ function separation(progress: number, delay: number) {
     * (1 - smoothstep(progress, 0.527 - delay * 0.52, 0.622 - delay * 0.46))
 }
 
-function hardwareLayer(object: THREE.Group, id: HardwarePartId | 'base', delay: number, offset: THREE.Vector3Tuple) {
-  return { ...fitPoints(object), id, delay, offset: new THREE.Vector3(...offset), lift: 0, highlight: 0 }
+function hardwareLayer(
+  own: OwnResource, object: THREE.Group, id: Exclude<HardwarePartId, 'all'> | 'base', delay: number,
+  offset: THREE.Vector3Tuple, pullOffset: THREE.Vector3Tuple = [0, 0, 0],
+) {
+  const materials = new Map<THREE.MeshStandardMaterial, { material: THREE.MeshStandardMaterial; emissiveIntensity: number }>()
+  function layerMaterial(source: THREE.Material) {
+    if (!(source instanceof THREE.MeshStandardMaterial)) return source
+    let entry = materials.get(source)
+    if (!entry) {
+      entry = {
+        material: own(source.clone()),
+        emissiveIntensity: source.emissive.getHex() === 0 ? 0 : source.emissiveIntensity,
+      }
+      materials.set(source, entry)
+    }
+    return entry.material
+  }
+  object.traverse(child => {
+    if (child instanceof THREE.Mesh) {
+      child.material = Array.isArray(child.material) ? child.material.map(layerMaterial) : layerMaterial(child.material)
+    }
+  })
+  return {
+    ...fitPoints(object), id, delay, materials, offset: new THREE.Vector3(...offset),
+    pullOffset: new THREE.Vector3(...pullOffset), lift: 0, highlight: 0,
+  }
 }
 
 type Spring = { value: number; velocity: number }
@@ -366,10 +390,25 @@ export function createMotionTrackScene(
     const key = new THREE.DirectionalLight(0xffffff, 2.5)
     const rim = new THREE.DirectionalLight(0xedf3fb, 2.3)
     const fill = new THREE.DirectionalLight(0xedf3fb, 0.65)
+    const spotlight = own(new THREE.PointLight(0xffffff, 0, 3.2))
     key.position.set(-4, 7, 4.5)
     rim.position.set(4.8, 3.7, -4.8)
     fill.position.set(3.5, 1.2, 5)
-    scene.add(sky, key, rim, fill)
+    scene.add(sky, key, rim, fill, spotlight)
+
+    const haloMap = paintTexture(own, 128, 128, ctx => {
+      const glow = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+      glow.addColorStop(0, '#ffffff')
+      glow.addColorStop(0.34, '#ffffffc9')
+      glow.addColorStop(0.68, '#ffffff44')
+      glow.addColorStop(1, '#ffffff00')
+      ctx.fillStyle = glow
+      ctx.fillRect(0, 0, 128, 128)
+    })
+    const halo = new THREE.Sprite(own(new THREE.SpriteMaterial({
+      map: haloMap, transparent: true, depthWrite: false, toneMapped: false, opacity: 0,
+    })))
+    scene.add(halo)
 
     const pmrem = new THREE.PMREMGenerator(output)
     try {
@@ -387,19 +426,20 @@ export function createMotionTrackScene(
     displayMap.anisotropy = Math.min(output.capabilities.getMaxAnisotropy(), 8)
     const hardware = buildHardware(own, displayMap)
     const { base, cover, strap, battery, logic, imu, oled, led, statusLight } = hardware
-    const lidLayer = hardwareLayer(cover, 'cover', 0, [-0.31, 2.00, -0.21])
-    const displayLayer = hardwareLayer(oled, 'oled', 0.025, [0.79, 1.32, -0.39])
-    const logicLayer = hardwareLayer(logic, 'logic', 0.038, [-0.29, 0.58, 0.08])
-    const imuLayer = hardwareLayer(imu, 'imu', 0.050, [0.69, 0.55, 0.38])
-    const batteryLayer = hardwareLayer(battery, 'battery', 0.062, [0.16, -0.21, 0.40])
-    const baseLayer = hardwareLayer(base, 'base', 0.072, [0, -1.01, 0.22])
-    const strapLayer = hardwareLayer(strap, 'strap', 0.083, [0.04, -1.94, 0.12])
+    const lidLayer = hardwareLayer(own, cover, 'cover', 0, [-0.31, 2.00, -0.21], [0.18, 0.28, 0.72])
+    const displayLayer = hardwareLayer(own, oled, 'oled', 0.025, [0.79, 1.32, -0.39], [0.35, 0.24, 0.92])
+    const logicLayer = hardwareLayer(own, logic, 'logic', 0.038, [-0.29, 0.58, 0.08], [0.22, 0.22, 0.88])
+    const imuLayer = hardwareLayer(own, imu, 'imu', 0.050, [0.69, 0.55, 0.38], [0.42, 0.26, 0.96])
+    const batteryLayer = hardwareLayer(own, battery, 'battery', 0.062, [0.16, -0.21, 0.40], [0.24, 0.14, 0.96])
+    const baseLayer = hardwareLayer(own, base, 'base', 0.072, [0, -1.01, 0.22])
+    const strapLayer = hardwareLayer(own, strap, 'strap', 0.083, [0.04, -1.94, 0.12], [0.24, -0.05, 0.82])
     const layers = [baseLayer, strapLayer, batteryLayer, logicLayer, imuLayer, displayLayer, lidLayer]
     const axes = makeAxes(own)
     const axesBounds = fitPoints(axes.group)
-    const sensorBus = makeBusPair(own, logic, hardware.sensorPins, imu, [[0.603, 0.353, 0.162], [0.471, 0.353, 0.162]], 0x3b82c4)
-    const displayBus = makeBusPair(own, logic, hardware.displayPins, oled, [[0.249, 0.542, -1.23], [0.083, 0.542, -1.23]], 0x2fa884)
-    root.add(base, strap, battery, logic, imu, oled, cover, axes.group, sensorBus.group, displayBus.group)
+    const sensorBus = makeBusPair(own, logic, hardware.sensorPins, imu, [[0.603, 0.352, 0.162], [0.471, 0.352, 0.162]], 0x3b82c4)
+    const displayBus = makeBusPair(own, logic, hardware.displayPins, oled, [[0.249, 0.537, -1.23], [0.083, 0.537, -1.23]], 0x2fa884)
+    const powerBus = makeBusPair(own, battery, hardware.powerFrom, logic, hardware.powerTo, 0xd45a46)
+    root.add(base, strap, battery, logic, imu, oled, cover, axes.group, sensorBus.group, displayBus.group, powerBus.group)
 
     const radio = new THREE.Group()
     const receiver = makeReceiver(own)
@@ -450,19 +490,25 @@ export function createMotionTrackScene(
     const scrollSpring: Spring = { value: 0, velocity: 0 }
     const yaw: Spring = { value: 0, velocity: 0 }
     const pitch: Spring = { value: 0, velocity: 0 }
+    const zoom: Spring = { value: 1, velocity: 0 }
     let targetProgress = 0
     let targetYaw = 0
     let targetPitch = 0
+    let targetZoom = 1
     let explodeOverride: number | null = null
     let focusedPart: HardwarePartId = 'all'
+    let spotlightLayer: (typeof layers)[number] | undefined
     const pointer = new THREE.Vector2()
     const targetPointer = new THREE.Vector2()
     const focus = new THREE.Vector3()
     const focusOffset = new THREE.Vector3()
+    const spotlightCenter = new THREE.Vector3()
+    const spotlightColor = new THREE.Color()
     const direction = new THREE.Vector3()
     const right = new THREE.Vector3()
     const up = new THREE.Vector3()
     const relative = new THREE.Vector3()
+    const contextEdges = new THREE.Vector4()
     const neutralRim = new THREE.Color()
     const accentRim = new THREE.Color()
     let dark = initialTheme === 'dark'
@@ -480,14 +526,20 @@ export function createMotionTrackScene(
     let lastEffort = -1
     let lastFov = -1
 
-    function fitDistance(part: ReturnType<typeof fitPoints>, horizontal: number, vertical: number) {
+    function fitDistance(part: ReturnType<typeof fitPoints>, horizontal: number, vertical: number, edges?: THREE.Vector4) {
       let distance = 0
       for (const corner of part.corners) {
         relative.copy(corner).applyMatrix4(part.object.matrixWorld).sub(focus)
         const depth = relative.dot(direction)
-        distance = Math.max(distance,
-          depth + Math.abs(relative.dot(right)) / horizontal,
-          depth + Math.abs(relative.dot(up)) / vertical)
+        const x = relative.dot(right)
+        const y = relative.dot(up)
+        distance = Math.max(distance, depth + Math.abs(x) / horizontal, depth + Math.abs(y) / vertical)
+        if (edges) {
+          edges.x = Math.max(edges.x, depth * horizontal - x)
+          edges.y = Math.max(edges.y, depth * horizontal + x)
+          edges.z = Math.max(edges.z, depth * vertical - y)
+          edges.w = Math.max(edges.w, depth * vertical + y)
+        }
       }
       return distance
     }
@@ -502,6 +554,7 @@ export function createMotionTrackScene(
       stepSpring(scrollSpring, targetProgress, delta, decay)
       stepSpring(yaw, targetYaw, delta, decay)
       stepSpring(pitch, targetPitch, delta, decay)
+      stepSpring(zoom, targetZoom, delta, decay)
       pointer.lerp(targetPointer, 1 - Math.exp(-delta * 8.5))
 
       const p = clamp(scrollSpring.value, 0, 1)
@@ -529,26 +582,59 @@ export function createMotionTrackScene(
       const manualLift = focusedPart === 'all' ? explodeOverride : Math.max(0.9, explodeOverride ?? 0)
       const layerBlend = reduced ? 1 : 1 - Math.exp(-delta * 16)
       let layersMoving = false
+      let maxHighlight = 0
       for (const layer of layers) {
         const nextLift = manualLift ?? separation(p, layer.delay)
         const nextHighlight = Number(layer.id === focusedPart)
         layer.lift = approach(layer.lift, nextLift, layerBlend)
         layer.highlight = approach(layer.highlight, nextHighlight, layerBlend)
+        maxHighlight = Math.max(maxHighlight, layer.highlight)
         layer.object.position.copy(layer.offset).multiplyScalar(layer.lift)
-        layer.object.position.y += 0.14 * layer.highlight
-        layer.object.scale.setScalar(1 + 0.04 * layer.highlight)
         if (layer.lift !== nextLift || layer.highlight !== nextHighlight) layersMoving = true
       }
       const open = lidLayer.lift
       const strapDrop = strapLayer.lift
+      const trayDrop = baseLayer.lift
+      // Withdraw the receptacle before lifting it through the front wall.
+      const retraction = 0.23 * smoothstep(trayDrop, 0, 0.12)
+      const batteryClearance = smoothstep(trayDrop, 0.12, 0.50)
+      const batterySlide = smoothstep(trayDrop, 0.53, 0.82)
+      battery.position.set(
+        lerp(base.position.x, battery.position.x, batteryClearance),
+        lerp(base.position.y, Math.max(base.position.y, battery.position.y), batteryClearance),
+        lerp(base.position.z - retraction, battery.position.z, batterySlide),
+      )
+      const logicSlide = smoothstep(logicLayer.lift, 0.28, 0.62)
+      const imuSlide = smoothstep(imuLayer.lift, 0.28, 0.62)
+      logic.position.setX(logicLayer.offset.x * logicSlide).setZ(logicLayer.offset.z * logicSlide)
+      imu.position.setX(imuLayer.offset.x * imuSlide).setZ(imuLayer.offset.z * imuSlide)
       cover.rotation.set(0.05 * open, -0.09 * open, -0.11 * open)
       oled.rotation.y = 0.15 * displayLayer.lift
-      imu.rotation.y = -0.19 * imuLayer.lift
-      sensorBus.update(Math.min(logicLayer.lift, imuLayer.lift))
-      displayBus.update(Math.min(logicLayer.lift, displayLayer.lift))
+      imu.rotation.y = -0.19 * imuSlide
+      const ledIntensity = 0.55 + 0.9 * logicLayer.lift + 0.35 * repLink
+      for (const layer of layers) {
+        const pull = layer.highlight * (layer === batteryLayer ? batterySlide : 1)
+        layer.object.position.addScaledVector(layer.pullOffset, pull)
+        layer.object.scale.setScalar(1 + 0.10 * pull)
+        const dim = 1 - 0.24 * maxHighlight * (1 - layer.highlight)
+        for (const [source, { material, emissiveIntensity }] of layer.materials) {
+          material.color.copy(source.color).multiplyScalar(dim)
+          material.emissive.copy(source.emissive).lerp(spotlightColor, 0.62 * layer.highlight)
+          material.emissiveIntensity = (source === led ? ledIntensity : emissiveIntensity) + 0.22 * layer.highlight
+        }
+      }
+      const busContext = lerp(1, 0.38, maxHighlight)
+      sensorBus.update(
+        Math.min(logicLayer.lift, imuLayer.lift),
+        lerp(busContext, 1.45, Math.max(logicLayer.highlight, imuLayer.highlight)),
+      )
+      displayBus.update(
+        Math.min(logicLayer.lift, displayLayer.lift),
+        lerp(busContext, 1.45, Math.max(logicLayer.highlight, displayLayer.highlight)),
+      )
+      powerBus.update(open, lerp(busContext, 1.45, Math.max(logicLayer.highlight, batteryLayer.highlight)))
       statusLight.visible = logicLayer.lift > 0.16
       statusLight.material.opacity = logicLayer.lift * (0.62 + 0.32 * repLink)
-      led.emissiveIntensity = 0.55 + 0.9 * logicLayer.lift + 0.35 * repLink
 
       const heroDrift = Math.sin(heroTime * 1.7) * (1 - orbit) * (1 - smoothstep(heroTime, 1.7, heroDuration))
       const syncDrift = Math.sin(syncTime * 1.4) * sync * (1 - smoothstep(syncTime, 2.7, syncDuration))
@@ -647,7 +733,7 @@ export function createMotionTrackScene(
       for (const layer of layers) {
         if (layer.highlight === 0) continue
         relative.copy(layer.center).applyMatrix4(layer.object.matrixWorld).sub(focus)
-        focusOffset.addScaledVector(relative, 0.22 * layer.highlight)
+        focusOffset.addScaledVector(relative, 0.68 * layer.highlight)
       }
       focus.add(focusOffset)
       const nextFov = lerp(35, 42, orbit) + open * 6 + scrollCurl * 3 - sync * 2
@@ -657,11 +743,50 @@ export function createMotionTrackScene(
       const horizontal = tangent * frameWidth / height * fill
       const vertical = tangent * frameHeight / height * fill
       let distance = 0
-      for (const part of layers) distance = Math.max(distance, fitDistance(part, horizontal, vertical))
+      const contextWeight = maxHighlight * (1 - smoothstep(zoom.value, 1.4, 1.85))
+      contextEdges.setScalar(-Infinity)
+      for (const part of layers) {
+        distance = Math.max(distance, fitDistance(part, horizontal, vertical, contextWeight > 0 ? contextEdges : undefined))
+      }
       distance = Math.max(distance, lerp(distance, fitDistance(axesBounds, horizontal, vertical), curlAngle))
       if (radio.visible) distance = Math.max(distance, lerp(distance, fitDistance(receiverBounds, horizontal, vertical), link))
       const dolly = 1.0 + orbit * 0.045 + sync * 0.02
-      camera.position.copy(focus).addScaledVector(direction, distance * dolly)
+      const inspectZoom = 1 + 0.34 * maxHighlight
+      const magnification = clamp(zoom.value * inspectZoom, 0.82, 2.75)
+      const highlight = spotlightLayer?.highlight ?? 0
+      halo.visible = highlight > 0
+      halo.material.opacity = 0.52 * highlight
+      spotlight.intensity = 1.6 * highlight
+      if (spotlightLayer && halo.visible) {
+        spotlightCenter.copy(spotlightLayer.center).applyMatrix4(spotlightLayer.object.matrixWorld)
+        let halfWidth = 0
+        let halfHeight = 0
+        let depth = 0
+        for (const corner of spotlightLayer.corners) {
+          relative.copy(corner).applyMatrix4(spotlightLayer.object.matrixWorld).sub(spotlightCenter)
+          halfWidth = Math.max(halfWidth, Math.abs(relative.dot(right)))
+          halfHeight = Math.max(halfHeight, Math.abs(relative.dot(up)))
+          depth = Math.max(depth, Math.abs(relative.dot(direction)))
+        }
+        halo.position.copy(spotlightCenter).addScaledVector(direction, -depth - 0.04)
+        const haloSize = 2.7 + 0.8 * highlight
+        halo.scale.set(halfWidth * haloSize, halfHeight * haloSize, 1)
+        spotlight.position.copy(spotlightCenter).addScaledVector(direction, 0.20).y += 0.58
+        distance = Math.max(distance, fitDistance(spotlightLayer, horizontal, vertical) * highlight * magnification / dolly)
+      }
+      if (contextWeight > 0) {
+        // Leave room for the full stack at moderate zoom, even when the focus is off centre.
+        const halfWidth = (contextEdges.x + contextEdges.y) / 2
+        const halfHeight = (contextEdges.z + contextEdges.w) / 2
+        const contextDistance = Math.max(halfWidth / horizontal, halfHeight / vertical)
+        const room = lerp(1.12, 1, smoothstep(zoom.value, 1, 1.4))
+        distance = Math.max(distance, contextDistance * room * contextWeight * magnification / dolly)
+        const viewHalfWidth = Math.max(halfWidth, distance * dolly / magnification * horizontal)
+        const viewHalfHeight = Math.max(halfHeight, distance * dolly / magnification * vertical)
+        focus.addScaledVector(right, contextWeight * clamp(0, contextEdges.y - viewHalfWidth, viewHalfWidth - contextEdges.x))
+        focus.addScaledVector(up, contextWeight * clamp(0, contextEdges.w - viewHalfHeight, viewHalfHeight - contextEdges.z))
+      }
+      camera.position.copy(focus).addScaledVector(direction, (distance * dolly) / magnification)
       camera.lookAt(focus)
       if (Math.abs(nextFov - lastFov) > 0.001) {
         lastFov = nextFov
@@ -676,6 +801,7 @@ export function createMotionTrackScene(
       return !reduced && (
         repTime < repDuration || (isHero && heroTime < heroDuration) || (isSyncing && syncTime < syncDuration)
         || layersMoving || scrollSpring.value !== targetProgress || yaw.value !== targetYaw || pitch.value !== targetPitch
+        || zoom.value !== targetZoom
         || pointer.distanceToSquared(targetPointer) > 0.00001
       )
     }
@@ -730,6 +856,10 @@ export function createMotionTrackScene(
       neutralRim.setHex(0xedeae4)
       accentRim.setHex(0xd8e4f0)
       fill.intensity = dark ? 0.28 : 0.44
+      spotlightColor.setHex(dark ? 0xd97757 : 0xb84a36)
+      spotlight.color.setHex(dark ? 0xffd6b8 : 0xffe2cd)
+      halo.material.color.setHex(dark ? 0xd97757 : 0xe49878)
+      halo.material.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending
       shadow.material.color.setHex(dark ? 0x070606 : 0x6b655d)
       reflection.material.color.setHex(dark ? 0x423e39 : 0xf2eee7)
       const radioColor = dark ? 0x68acee : 0x2b6cb0
@@ -781,6 +911,13 @@ export function createMotionTrackScene(
         requestFrame()
       },
       setOrbitOffset,
+      setZoom(value: number) {
+        const next = clamp(value, 0.85, 2.4)
+        if (!Number.isFinite(next) || next === targetZoom) return
+        targetZoom = next
+        requestFrame()
+      },
+      getZoom() { return targetZoom },
       resetOrbit() {
         // Keep the current view when wrapping the angle, then return by the shortest arc.
         yaw.value = euclideanModulo(yaw.value + Math.PI, Math.PI * 2) - Math.PI
@@ -797,6 +934,7 @@ export function createMotionTrackScene(
       setFocusedPart(part: HardwarePartId) {
         if (part === focusedPart) return
         focusedPart = part
+        spotlightLayer = layers.find(layer => layer.id === part) ?? spotlightLayer
         requestFrame()
       },
       triggerRep() {

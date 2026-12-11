@@ -649,14 +649,14 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
     }
   }, [])
 
-  // Overhead projector lamp warms up smoothly once the room enters, and dims back down on exit.
+  // Overhead projector lamp warms up smoothly once the room enters, and dims cleanly back to 0 on exit.
   const { scrollYProgress: enterProgress } = useScroll({
     target: sectionRef,
-    offset: ['start 0.85', 'start 0.2'],
+    offset: ['start 0.92', 'start 0.25'],
   })
   const { scrollYProgress: exitProgress } = useScroll({
     target: sectionRef,
-    offset: ['end 0.85', 'end 0.2'],
+    offset: ['end 0.95', 'end 0.30'],
   })
   const projectorOpacity = useTransform([enterProgress, exitProgress], ([enter, exit]) => {
     const e = Math.min(1, Math.max(0, Number(enter)))

@@ -156,6 +156,18 @@ html[data-cinema='true'],
   --btn-primary-bottom: #f1ede6;
   --btn-primary-fg: #0e0e0d;
 }
+/* Dark Mode house-lights dim: lowers the normal #0e0e0d film charcoal smoothly down into
+   velvet screening-room blackout (#060605) so Dark Mode gets the same effortless atmospheric
+   transition into The Theatre as Light Mode — with zero abrupt box edge. */
+html.dark[data-cinema='true'] {
+  --page-paper: #060605;
+  --paper: #060605;
+  --elevated: #0f0e0d;
+  --glass-bg: rgb(15 14 13 / 0.94);
+  --nav-bg: rgb(6 6 5 / 0);
+  --nav-bg-scrolled: rgb(6 6 5 / 0.9);
+  --sheet-bg: rgb(15 14 13 / 0.97);
+}
 .site-dialog--ticket {
   color: var(--ink);
 }
@@ -708,27 +720,29 @@ html[data-scroll-locked] {
      light stays on screen however far down the wall you are. That needs the room to clip rather
      than hide its overflow (clip makes no scroll container, so sticky still tracks the page), and
      it stops the beam spilling out of the bottom of the room into the next section. */
+  /* The room itself is transparent; the projector lamp lives on an unclipped fixed viewport
+     layer behind all page content (inside .page-shell's isolated stacking context) so it can
+     NEVER be guillotined at a hard horizontal top/bottom edge in Light or Dark Mode. */
   .theatre-room {
     position: relative;
-    isolation: isolate;
-    overflow: clip;
     background-color: transparent;
   }
   .theatre-sky {
-    position: sticky;
-    top: var(--nav-height);
+    position: fixed;
+    inset: 0;
     z-index: -1;
-    height: 0;
     pointer-events: none;
   }
   .theatre-sky__veil {
     position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    height: calc(100svh - var(--nav-height));
+    inset: 0;
     pointer-events: none;
     will-change: opacity;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html:not([data-cinema='true']) .theatre-sky__veil {
+      opacity: 0;
+    }
   }
   .theatre-light {
     position: absolute;
@@ -741,28 +755,28 @@ html[data-scroll-locked] {
     position: absolute;
     inset: 0;
   }
-  /* Softly feathered top and bottom so the overhead beam blooms naturally inside the
-     unified #0e0e0d canvas with zero visible horizontal cut or rectangular box seam. */
+  /* Softly feathered top and bottom across the entire viewport so the overhead beam blooms
+     organically inside the dimmed canvas with zero visible horizontal cut or box seam. */
   .theatre-light::before {
     background: radial-gradient(
-      66% 52% at 50% 24%,
+      68% 54% at 50% 22%,
       rgb(var(--theatre-mood, 212 163 89) / 0.16) 0%,
-      rgb(var(--theatre-mood, 212 163 89) / 0.055) 46%,
+      rgb(var(--theatre-mood, 212 163 89) / 0.05) 48%,
       transparent 100%
     );
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 68%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 68%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 62%, transparent 98%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 62%, transparent 98%);
   }
   .theatre-light::after {
     background: conic-gradient(
-      from 180deg at 50% 2%,
-      rgb(var(--theatre-mood, 212 163 89) / 0.08) 0deg,
+      from 180deg at 50% 0%,
+      rgb(var(--theatre-mood, 212 163 89) / 0.075) 0deg,
       transparent 24deg,
       transparent 336deg,
-      rgb(var(--theatre-mood, 212 163 89) / 0.08) 360deg
+      rgb(var(--theatre-mood, 212 163 89) / 0.075) 360deg
     );
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.85) 26%, rgb(0 0 0 / 0.45) 54%, transparent 82%);
-    mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.85) 26%, rgb(0 0 0 / 0.45) 54%, transparent 82%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.85) 22%, rgb(0 0 0 / 0.4) 54%, transparent 86%);
+    mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.85) 22%, rgb(0 0 0 / 0.4) 54%, transparent 86%);
   }
 
   /* Control bar: hairline rules, small mono tabs. The underline under the current tab is a shared

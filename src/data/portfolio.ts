@@ -1,4 +1,4 @@
-import type { ExperienceItem, Film, HardwareSpec, HobbyActivity, ManifestoBeat, Profile, Project, ShowcaseBeat } from '../types/portfolio'
+import type { ExercisePreset, ExperienceItem, Film, HardwareSpec, HobbyActivity, ManifestoBeat, Profile, Project, ShowcaseBeat } from '../types/portfolio'
 
 export const profile: Profile = {
   name: 'William Li',
@@ -332,11 +332,38 @@ export const hobbies: HobbyActivity[] = [
   { id: 'hiking', label: 'Hiking', note: 'I head for trails and hills to recharge away from screens.' },
 ]
 
+export const exercisePresets: ExercisePreset[] = [
+  {
+    id: 'curls',
+    label: 'Bicep Curls',
+    shortLabel: 'Curls',
+    baseBpm: 76,
+    targetZone: '65–120 BPM',
+    cue: '45° forearm lift · count on return',
+  },
+  {
+    id: 'press',
+    label: 'Overhead Press',
+    shortLabel: 'Press',
+    baseBpm: 88,
+    targetZone: '65–120 BPM',
+    cue: 'Full overhead lift · steady cadence',
+  },
+  {
+    id: 'row',
+    label: 'Resistance Row',
+    shortLabel: 'Row',
+    baseBpm: 82,
+    targetZone: '65–120 BPM',
+    cue: 'Controlled pull · hold at peak',
+  },
+]
+
 export const hardwareSpecs: HardwareSpec[] = [
   {
     id: 'cover', label: '3D-Printed PLA Shell', shortLabel: 'Shell',
-    spec: 'Matte PLA · Magnetic lid · USB-C slot',
-    detail: 'The matte white PLA enclosure houses every electronic module inside a compact forearm profile built for older adults. A solid molded front wall keeps the ESP32 completely sealed inside, leaving only a recessed lower opening for the battery’s USB-C recharge port. Recessed perimeter magnets hold the top lid aligned over the OLED window while integrated side lugs anchor the strap.',
+    spec: 'Matte PLA · 8+8 magnets · USB-C slot',
+    detail: 'The matte white PLA enclosure houses every electronic module inside a compact forearm profile built for older adults. A solid molded front wall keeps the ESP32 completely sealed inside, leaving only a recessed lower opening for the battery’s USB-C recharge port. Evenly spaced neodymium magnets embedded along both the top lid underside and lower shell rim snap the housing securely shut while side lugs anchor the strap.',
   },
   {
     id: 'oled', label: 'SSD1306 OLED Display', shortLabel: 'OLED',
@@ -345,7 +372,7 @@ export const hardwareSpecs: HardwareSpec[] = [
   },
   {
     id: 'logic', label: 'ESP32-WROOM Controller', shortLabel: 'ESP32',
-    spec: 'Dual I²C · On-device C++ · Bluetooth LE',
+    spec: 'Dual I²C · On-device C++ · BLE',
     detail: 'Mounted centrally inside the enclosure, the ESP32-WROOM runs our C++ rep-detection firmware and acts as the hub for both I²C buses and battery power. It continuously polls the IMU on GPIO 32/33, drives the OLED on GPIO 21/22, and streams completed rep events to the companion iPhone app over Bluetooth LE. If the wireless connection drops mid-workout, the controller keeps counting locally and queues pending events in an on-device ring buffer.',
   },
   {
@@ -362,6 +389,11 @@ export const hardwareSpecs: HardwareSpec[] = [
     id: 'strap', label: 'Single-Pass Forearm Strap', shortLabel: 'Strap',
     spec: 'Single woven band · Pass-through lugs',
     detail: 'A single continuous woven nylon band threads cleanly through the printed pass-through lugs beneath the lower shell. Keeping the strap as one uninterrupted pass simplifies putting the wearable on and keeps the sensor seated flush against the forearm during movement. A low-profile buckle lets users adjust tension quickly so the IMU stays stable without sliding through a set.',
+  },
+  {
+    id: 'phone', label: 'Companion iPhone App', shortLabel: 'Phone',
+    spec: 'BLE sync · Exercise picker · Live pulse',
+    detail: 'The companion iPhone app connects to the forearm wearable over Bluetooth LE so users can select their active exercise before starting a set. As the ESP32 verifies each repetition, live rep counts stream onto the screen alongside a live pulse monitor confirming heart rate stays within the clinician’s target range. Completed sessions sync automatically to the Patient, Doctor, and Admin web portals for progress tracking.',
   },
 ]
 

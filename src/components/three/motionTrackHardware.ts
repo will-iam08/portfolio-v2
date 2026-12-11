@@ -244,13 +244,21 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
     [0.52, 1.45], [0.62, 1.45], [0.80, 1.22], [0.92, 0.36],
     [0.80, -0.68], [0.86, -1.39], [0.70, -1.54], [0.43, -1.54],
   ]
+  const neodymium = matte(0xe1e6ed, 0.19, 0.92)
+  neodymium.roughnessMap = steel.roughnessMap
+  const magnetSites: readonly [number, number][] = [
+    [0.935, -1.26],
+    [0.918, -0.42],
+    [0.985, 0.42],
+    [0.898, 1.22],
+  ]
   for (const side of [-1, 1]) {
     molding(base, [tray, bevel], profile(rail.map(([x, z]) => [side * x, z])), 0.034, 0.35, 0.037)
-    for (const z of [-1.33, 1.24]) {
-      const x = side * 0.74
-      mesh(base, new THREE.CylinderGeometry(0.09, 0.09, 0.16, 12), seam, [x, 0.11, z])
-      mesh(base, new THREE.CylinderGeometry(0.06, 0.06, 0.023, 12), steel, [x, 0.20, z])
-      block(base, seam, [0.072, 0.003, 0.013], [x, 0.213, z]).rotation.y = 0.4 * side
+    // Four evenly spaced flush neodymium magnets along each perimeter rim matching the real PLA enclosure.
+    for (const [mx, mz] of magnetSites) {
+      const x = side * mx
+      mesh(base, new THREE.CylinderGeometry(0.082, 0.082, 0.014, 20), seam, [x, 0.404, mz])
+      mesh(base, new THREE.CylinderGeometry(0.066, 0.066, 0.022, 20), neodymium, [x, 0.411, mz])
     }
   }
   block(base, tray, [0.95, 0.31, 0.13], [0, 0.22, -1.64])
@@ -286,6 +294,12 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   for (const side of [-1, 1]) {
     const shoulder = profile(wing.map(([x, z]) => [side * x, z]))
     molding(cover, [polymer, bevel], shoulder, 0.401, 0.117, 0.077)
+    // Matching underside neodymium magnets snapping directly onto the lower shell's perimeter rim.
+    for (const [mx, mz] of magnetSites) {
+      const x = side * mx
+      mesh(cover, new THREE.CylinderGeometry(0.082, 0.082, 0.014, 20), seam, [x, 0.362, mz])
+      mesh(cover, new THREE.CylinderGeometry(0.066, 0.066, 0.022, 20), neodymium, [x, 0.354, mz])
+    }
   }
   molding(cover, seam, rounded(-0.27, 0.62, 0.252, 0.252, 0.034), 0.482, 0.026, 0.011)
   molding(cover, glass, rounded(-0.27, 0.62, 0.14, 0.14, 0.026), 0.509, 0.013, 0.004)

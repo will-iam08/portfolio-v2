@@ -77,7 +77,18 @@ export type Film = {
   tags: string[]
 }
 
-export type HardwarePartId = 'all' | 'cover' | 'oled' | 'logic' | 'imu' | 'battery' | 'strap'
+export type HardwarePartId = 'all' | 'cover' | 'oled' | 'logic' | 'imu' | 'battery' | 'strap' | 'phone'
+
+export type ExerciseId = 'curls' | 'press' | 'row'
+
+export type ExercisePreset = {
+  id: ExerciseId
+  label: string
+  shortLabel: string
+  baseBpm: number
+  targetZone: string
+  cue: string
+}
 
 export type HardwareSpec = {
   id: Exclude<HardwarePartId, 'all'>

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { ArrowDown, ArrowRight } from 'lucide-react'
-import { hardwareSpecs, showcaseBeats } from '../../data/portfolio'
-import type { HardwarePartId, SoundCue, Theme } from '../../types/portfolio'
+import { exercisePresets, hardwareSpecs, showcaseBeats } from '../../data/portfolio'
+import type { ExerciseId, HardwarePartId, SoundCue, Theme } from '../../types/portfolio'
 import type { createMotionTrackScene } from './motionTrackModel'
 
 type MotionTrackShowcaseProps = {
@@ -122,11 +122,16 @@ export function MotionTrackShowcase({
   const [hasOrbit, setHasOrbit] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [reps, setReps] = useState(8)
+  const [exercise, setExercise] = useState<ExerciseId>('curls')
+  const latestExercise = useRef<ExerciseId>('curls')
+  const [bpm, setBpm] = useState(76)
   const dark = theme === 'dark'
+  const activeExercise = exercisePresets.find(({ id }) => id === exercise) ?? exercisePresets[0]
   const selectedIndex = hardwareSpecs.findIndex(({ id }) => id === workbench.part)
   const selectedSpec = selectedIndex >= 0 ? hardwareSpecs[selectedIndex] : undefined
   const selectedCode = selectedIndex >= 0 ? String(selectedIndex + 1).padStart(2, '0') : ''
-  const exploded = workbench.part !== 'all' || (workbench.explode === null ? activeBeat === 1 : workbench.explode === 1)
+  const exploded = (workbench.part !== 'all' && workbench.part !== 'phone')
+    || (workbench.explode === null ? activeBeat === 1 : workbench.explode === 1)
   const canReset = hasOrbit || workbench.explode !== null || workbench.part !== 'all' || Math.abs(zoom - 1) > 0.02
   const commandNonce = externalCommand?.nonce
   const commandAction = externalCommand?.action
@@ -244,6 +249,7 @@ export function MotionTrackShowcase({
           if (!disposed && !unavailable) setView('scene')
         }, {
           onRepChange: setReps,
+          onPulseChange: setBpm,
           onCallout: (x, y, opacity, quadrant) => {
             const node = calloutRef.current
             if (!node) return
@@ -263,6 +269,7 @@ export function MotionTrackShowcase({
         scene.setProgress(progress)
         scene.setExplodeOverride(latestWorkbench.current.explode)
         scene.setFocusedPart(latestWorkbench.current.part)
+        scene.setExercise(latestExercise.current)
         scene.setZoom(latestZoom.current)
         if (pendingRep.current) {
           pendingRep.current = false
@@ -371,6 +378,15 @@ export function MotionTrackShowcase({
       releaseScene()
     }
   }, [updateZoom])
+
+  const selectExercise = useCallback((next: ExerciseId) => {
+    latestExercise.current = next
+    setExercise(next)
+    sceneRef.current?.setExercise(next)
+    const preset = exercisePresets.find(({ id }) => id === next)
+    if (preset) setBpm(preset.baseBpm)
+    onSound?.('tick')
+  }, [onSound])
 
   const simulateRep = useCallback(() => {
     const scene = sceneRef.current
@@ -716,6 +732,24 @@ export function MotionTrackShowcase({
                       <dt className="text-[var(--muted)]">{item.telemetryLabel}</dt>
                       <dd className="font-medium text-[var(--accent-fg)]">{item.telemetryValue}</dd>
                     </dl>
+                    {index === 3 && (
+                      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--hairline)] pt-2 font-mono text-[10px] [@media(max-height:440px)]:hidden">
+                        <span className="flex items-center gap-1.5 text-[var(--ink)] tabular-nums">
+                          <span aria-hidden="true" className="size-1.5 rounded-full bg-[#e05252]" />
+                          {bpm} BPM · {activeExercise.shortLabel}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWorkbench(current => ({ ...current, part: 'phone' }))
+                            onSound?.('tick')
+                          }}
+                          className="text-[var(--accent-fg)] underline-offset-4 hover:underline"
+                        >
+                          Open app →
+                        </button>
+                      </div>
+                    )}
                   </article>
                 ))}
               </div>
@@ -747,10 +781,40 @@ export function MotionTrackShowcase({
                   <p className="mt-1.5 font-sans text-[12.5px] leading-[1.48] text-pretty text-[var(--ink)]/88 sm:text-[13.5px] lg:mt-2.5 lg:leading-[1.58] [@media(max-height:440px)]:text-xs">
                     {selectedSpec.detail}
                   </p>
-                  <dl className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-[var(--hairline)] pt-2 font-mono text-[10px] leading-tight lg:mt-3.5 lg:pt-2.5 lg:text-[11px] [@media(max-height:440px)]:hidden">
-                    <dt className="text-[var(--muted)]">Spec</dt>
-                    <dd className="font-medium text-[var(--accent-fg)]">{selectedSpec.spec}</dd>
-                  </dl>
+                  {selectedSpec.id === 'phone' ? (
+                    <div className="mt-2.5 space-y-2 border-t border-[var(--hairline)] pt-2.5 lg:mt-3.5 lg:space-y-2.5 lg:pt-3">
+                      <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.08em] text-[var(--muted)] uppercase">
+                        <span>Choose exercise</span>
+                        <span className="text-[var(--accent-fg)] tabular-nums">{String(reps).padStart(2, '0')}/12 reps</span>
+                      </div>
+                      <div role="group" aria-label="Choose exercise" className="grid grid-cols-3 divide-x divide-[var(--hairline)] border border-[var(--hairline)]">
+                        {exercisePresets.map(preset => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            aria-pressed={exercise === preset.id}
+                            onClick={() => selectExercise(preset.id)}
+                            className={`min-h-8 px-1.5 font-mono text-[10.5px] font-medium transition-colors text-[color-mix(in_srgb,var(--ink)_82%,var(--muted))] hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] hover:text-[var(--ink)] ${pressed}`}
+                          >
+                            {preset.shortLabel}
+                          </button>
+                        ))}
+                      </div>
+                      <dl className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-[10.5px] leading-tight">
+                        <div className="flex items-center gap-1.5">
+                          <span aria-hidden="true" className="size-1.5 rounded-full bg-[#e05252]" />
+                          <dt className="text-[var(--muted)]">Pulse</dt>
+                          <dd className="font-medium text-[var(--ink)] tabular-nums">{bpm} BPM</dd>
+                        </div>
+                        <dd className="text-[var(--sage)]">In range · {activeExercise.targetZone}</dd>
+                      </dl>
+                    </div>
+                  ) : (
+                    <dl className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-[var(--hairline)] pt-2 font-mono text-[10px] leading-tight lg:mt-3.5 lg:pt-2.5 lg:text-[11px] [@media(max-height:440px)]:hidden">
+                      <dt className="text-[var(--muted)]">Spec</dt>
+                      <dd className="font-medium text-[var(--accent-fg)]">{selectedSpec.spec}</dd>
+                    </dl>
+                  )}
                 </article>
               )}
             </div>
@@ -776,7 +840,7 @@ export function MotionTrackShowcase({
                   <>Inspecting <span className="text-[var(--ink)]">{selectedSpec.label}</span> · Click again or Reset to exit</>
                 ) : 'Select a component · Drag to orbit · Pinch or +/- to zoom'}
               </p>
-              <div role="group" aria-label="Hardware components" className={`grid w-full grid-cols-6 divide-x divide-[var(--hairline)] sm:flex sm:w-fit ${panel}`}>
+              <div role="group" aria-label="Hardware components" className={`flex w-full divide-x divide-[var(--hairline)] sm:w-fit ${panel}`}>
                 {hardwareSpecs.map(part => (
                   <button
                     key={part.id}
@@ -787,7 +851,7 @@ export function MotionTrackShowcase({
                       setWorkbench(current => ({ ...current, part: current.part === part.id ? 'all' : part.id }))
                       onSound?.('tick')
                     }}
-                    className={`${hardwareButton} px-0.5 sm:px-2.5`}
+                    className={`${hardwareButton} flex-1 px-1 text-[10px] sm:flex-none sm:px-2.5 sm:text-[11px]`}
                   >
                     {part.shortLabel}
                   </button>

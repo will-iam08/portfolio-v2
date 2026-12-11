@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { HardwarePartId, Theme } from '../../types/portfolio'
+import type { ExerciseId, HardwarePartId, Theme } from '../../types/portfolio'
 import { buildHardware, makeCanvas, paintTexture } from './motionTrackHardware'
 import type { OwnResource } from './motionTrackHardware'
 
@@ -178,8 +178,216 @@ function makeAxes(own: OwnResource) {
   return { group, materials, sweeps }
 }
 
-function makeReceiver(own: OwnResource) {
+const exerciseLabels: Record<ExerciseId, { title: string; baseBpm: number }> = {
+  curls: { title: 'Bicep Curls', baseBpm: 76 },
+  press: { title: 'Overhead Press', baseBpm: 88 },
+  row: { title: 'Resistance Row', baseBpm: 82 },
+}
+
+function drawPhoneScreen(
+  ctx: CanvasRenderingContext2D,
+  reps: number,
+  exercise: ExerciseId,
+  bpm: number,
+  synced: boolean,
+  phase: number,
+) {
+  const w = 360
+  const h = 660
+  ctx.save()
+  ctx.clearRect(0, 0, w, h)
+  ctx.beginPath()
+  ctx.roundRect(0, 0, w, h, 34)
+  const bg = ctx.createLinearGradient(0, 0, 0, h)
+  bg.addColorStop(0, '#090d14')
+  bg.addColorStop(1, '#0e1520')
+  ctx.fillStyle = bg
+  ctx.fill()
+  ctx.clip()
+
+  // Subtle top ambient wash
+  const wash = ctx.createRadialGradient(180, 120, 12, 180, 120, 240)
+  wash.addColorStop(0, 'rgba(56, 189, 248, 0.14)')
+  wash.addColorStop(1, 'rgba(9, 13, 20, 0)')
+  ctx.fillStyle = wash
+  ctx.fillRect(0, 0, w, 320)
+
+  // Status bar + Dynamic Island
+  ctx.fillStyle = '#030508'
+  ctx.beginPath()
+  ctx.roundRect(126, 18, 108, 24, 12)
+  ctx.fill()
+  ctx.fillStyle = '#d7e2f0'
+  ctx.font = '600 17px -apple-system, BlinkMacSystemFont, sans-serif'
+  ctx.textAlign = 'left'
+  ctx.fillText('9:41', 26, 36)
+  // Battery icon
+  ctx.strokeStyle = '#94a3b8'
+  ctx.lineWidth = 1.6
+  ctx.strokeRect(306, 23, 26, 13)
+  ctx.fillStyle = '#34d399'
+  ctx.fillRect(309, 26, 18, 7)
+
+  // App header & BLE pill
+  ctx.fillStyle = '#7aa2cf'
+  ctx.font = '600 13px monospace'
+  ctx.fillText('MOTIONTRACK', 24, 78)
+  ctx.fillStyle = synced ? 'rgba(16, 185, 129, 0.16)' : 'rgba(100, 116, 139, 0.18)'
+  ctx.beginPath()
+  ctx.roundRect(222, 60, 114, 26, 13)
+  ctx.fill()
+  ctx.fillStyle = synced ? '#34d399' : '#94a3b8'
+  ctx.beginPath()
+  ctx.arc(237, 73, 4, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.font = '600 12px monospace'
+  ctx.fillText(synced ? 'BLE SYNCED' : 'BLE READY', 248, 77)
+
+  // Exercise picker card
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.045)'
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.roundRect(22, 102, 316, 134, 18)
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.fillStyle = '#8ca4bf'
+  ctx.font = '600 12px monospace'
+  ctx.fillText('ACTIVE EXERCISE', 40, 128)
+  ctx.fillStyle = '#f8fafc'
+  ctx.font = '600 28px -apple-system, BlinkMacSystemFont, sans-serif'
+  ctx.fillText(exerciseLabels[exercise].title, 40, 164)
+
+  const tabs: { id: ExerciseId; label: string }[] = [
+    { id: 'curls', label: 'CURLS' },
+    { id: 'press', label: 'PRESS' },
+    { id: 'row', label: 'ROW' },
+  ]
+  tabs.forEach((tab, index) => {
+    const x = 40 + index * 96
+    const activeTab = tab.id === exercise
+    ctx.fillStyle = activeTab ? '#2563eb' : 'rgba(148, 163, 184, 0.12)'
+    ctx.beginPath()
+    ctx.roundRect(x, 184, 88, 34, 9)
+    ctx.fill()
+    ctx.fillStyle = activeTab ? '#ffffff' : '#94a3b8'
+    ctx.font = '600 13px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillText(tab.label, x + 44, 205)
+  })
+  ctx.textAlign = 'left'
+
+  // Live Rep Count card
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.045)'
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)'
+  ctx.beginPath()
+  ctx.roundRect(22, 252, 316, 152, 18)
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.fillStyle = '#8ca4bf'
+  ctx.font = '600 12px monospace'
+  ctx.fillText('SET PROGRESS', 40, 279)
+  ctx.fillStyle = '#f8fafc'
+  ctx.font = '700 64px monospace'
+  ctx.fillText(String(reps).padStart(2, '0'), 38, 352)
+  ctx.fillStyle = '#7aa2cf'
+  ctx.font = '600 22px monospace'
+  ctx.fillText('/ 12', 124, 352)
+  ctx.fillStyle = '#94a3b8'
+  ctx.font = '500 13px monospace'
+  ctx.fillText('ESP32 IMU · LIVE REPS', 40, 384)
+
+  // Circular rep ring on right side of card
+  const ringX = 278
+  const ringY = 330
+  const ringR = 40
+  ctx.strokeStyle = '#1e293b'
+  ctx.lineWidth = 9
+  ctx.beginPath()
+  ctx.arc(ringX, ringY, ringR, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = '#38bdf8'
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.arc(ringX, ringY, ringR, -Math.PI / 2, -Math.PI / 2 + (reps / 12) * Math.PI * 2)
+  ctx.stroke()
+  ctx.fillStyle = '#e2e8f0'
+  ctx.font = '600 15px monospace'
+  ctx.textAlign = 'center'
+  ctx.fillText(`${Math.round((reps / 12) * 100)}%`, ringX, ringY + 5)
+  ctx.textAlign = 'left'
+
+  // Live Pulse / Heart Rate card
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.045)'
+  ctx.strokeStyle = 'rgba(248, 113, 113, 0.28)'
+  ctx.beginPath()
+  ctx.roundRect(22, 420, 316, 196, 18)
+  ctx.fill()
+  ctx.stroke()
+
+  // Heartbeat dot + title + clinical zone pill
+  const beat = 0.5 + 0.5 * Math.sin(phase * 2.6)
+  ctx.fillStyle = '#f87171'
+  ctx.beginPath()
+  ctx.arc(46, 444, 5.5 + beat * 2.2, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#fca5a5'
+  ctx.font = '600 12px monospace'
+  ctx.fillText('LIVE PULSE', 62, 449)
+
+  ctx.fillStyle = 'rgba(52, 211, 153, 0.16)'
+  ctx.beginPath()
+  ctx.roundRect(222, 431, 98, 24, 12)
+  ctx.fill()
+  ctx.fillStyle = '#34d399'
+  ctx.font = '600 11px monospace'
+  ctx.textAlign = 'center'
+  ctx.fillText('IN RANGE', 271, 447)
+  ctx.textAlign = 'left'
+
+  ctx.fillStyle = '#fff1f2'
+  ctx.font = '700 56px monospace'
+  ctx.fillText(String(bpm), 38, 514)
+  ctx.fillStyle = '#fca5a5'
+  ctx.font = '600 20px monospace'
+  ctx.fillText('BPM', 118, 514)
+  ctx.fillStyle = '#94a3b8'
+  ctx.font = '500 12px monospace'
+  ctx.fillText('TARGET 65–120', 214, 512)
+
+  // Live ECG pulse trace
+  ctx.strokeStyle = '#f87171'
+  ctx.lineWidth = 3
+  ctx.lineJoin = 'round'
+  ctx.beginPath()
+  const baseY = 574
+  for (let px = 38; px <= 320; px += 3) {
+    const u = ((px - 38) / 140 + phase * 0.24) % 1
+    let amp = 0
+    if (u > 0.18 && u < 0.26) amp = -6 * Math.sin(((u - 0.18) / 0.08) * Math.PI)
+    else if (u >= 0.34 && u < 0.38) amp = 7 * Math.sin(((u - 0.34) / 0.04) * Math.PI)
+    else if (u >= 0.38 && u < 0.44) amp = -34 * Math.sin(((u - 0.38) / 0.06) * Math.PI)
+    else if (u >= 0.44 && u < 0.49) amp = 12 * Math.sin(((u - 0.44) / 0.05) * Math.PI)
+    else if (u >= 0.56 && u < 0.72) amp = -10 * Math.sin(((u - 0.56) / 0.16) * Math.PI)
+    const y = baseY + amp
+    if (px === 38) ctx.moveTo(px, y)
+    else ctx.lineTo(px, y)
+  }
+  ctx.stroke()
+
+  // Home indicator
+  ctx.fillStyle = '#64748b'
+  ctx.beginPath()
+  ctx.roundRect(124, 636, 112, 5, 2.5)
+  ctx.fill()
+  ctx.restore()
+}
+
+function makeReceiver(own: OwnResource, screenMap: THREE.Texture) {
   const phone = new THREE.Group()
+  phone.rotation.order = 'YXZ'
   const body = own(new THREE.MeshStandardMaterial({ color: 0x9aa2ac, metalness: 0.74, roughness: 0.24 }))
   const shape = new THREE.Shape()
     .moveTo(-0.35, -0.84).lineTo(0.35, -0.84).quadraticCurveTo(0.47, -0.84, 0.47, -0.72)
@@ -189,43 +397,37 @@ function makeReceiver(own: OwnResource) {
   const geometry = own(new THREE.ExtrudeGeometry(shape, {
     depth: 0.075, bevelThickness: 0.021, bevelSize: 0.024, bevelSegments: 3, curveSegments: 8,
   }).rotateX(-Math.PI / 2))
-  phone.add(new THREE.Mesh(geometry, body))
+  const chassis = new THREE.Mesh(geometry, body)
+  phone.add(chassis)
 
-  const screenMap = paintTexture(own, 240, 440, ctx => {
-    ctx.beginPath()
-    ctx.roundRect(0, 0, 240, 440, 25)
-    ctx.fillStyle = '#0a0e14'
-    ctx.fill()
-    ctx.clip()
-    const glow = ctx.createRadialGradient(120, 205, 0, 120, 205, 132)
-    glow.addColorStop(0, '#192c43')
-    glow.addColorStop(1, '#0a0e14')
-    ctx.fillStyle = glow
-    ctx.fillRect(0, 0, 240, 440)
-    ctx.fillStyle = '#05070b'
-    ctx.beginPath()
-    ctx.roundRect(89, 13, 62, 14, 7)
-    ctx.fill()
-    ctx.strokeStyle = '#5a9ee6'
-    ctx.lineWidth = 1.5
-    for (const radius of [44, 64, 86]) {
-      ctx.beginPath()
-      ctx.arc(120, 205, radius, 0, Math.PI * 2)
-      ctx.stroke()
-    }
-    ctx.strokeStyle = '#eef6ff'
-    ctx.lineWidth = 4
-    bluetooth(ctx, 120, 205, 56)
-    ctx.fillStyle = '#8ca4bf'
-    ctx.fillRect(91, 392, 58, 3)
-  })
+  const outlineMaterial = own(new THREE.LineBasicMaterial({
+    color: 0xe89272,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    toneMapped: false,
+  }))
+  // Clean twin perimeter loops framing the front glass bezel and rear titanium edge (zero bevel facet clutter).
+  const outline = new THREE.Group()
+  const rimPts = shape.getPoints(18)
+  for (const rimY of [0.100, -0.022]) {
+    const loopGeom = own(new THREE.BufferGeometry().setFromPoints(
+      rimPts.map(pt => new THREE.Vector3(pt.x * 1.03, rimY, -pt.y * 1.018)),
+    ))
+    const loop = new THREE.LineLoop(loopGeom, outlineMaterial)
+    loop.renderOrder = 2
+    outline.add(loop)
+  }
+  outline.visible = false
+  phone.add(outline)
+
   const screen = new THREE.Mesh(
     own(new THREE.PlaneGeometry(0.914, 1.65).rotateX(-Math.PI / 2)),
-    own(new THREE.MeshBasicMaterial({ map: screenMap, alphaTest: 0.3, toneMapped: false })),
+    own(new THREE.MeshBasicMaterial({ map: screenMap, alphaTest: 0.15, toneMapped: false })),
   )
   screen.position.y = 0.097
   phone.add(screen)
-  return phone
+  return { phone, outline, outlineMaterial }
 }
 
 function makeBusPair(
@@ -450,6 +652,7 @@ export function createMotionTrackScene(
   container: HTMLElement, framing: HTMLElement, initialTheme: Theme, onFirstFrame: () => void,
   options: {
     onRepChange?: (reps: number) => void
+    onPulseChange?: (bpm: number) => void
     onCallout?: (x: number, y: number, opacity: number, quadrant: CalloutQuadrant) => void
   } = {},
 ) {
@@ -553,10 +756,14 @@ export function createMotionTrackScene(
     root.add(base, strap, battery, logic, imu, oled, cover, axes.group, sensorBus.group, displayBus.group, powerBus.group)
 
     const radio = new THREE.Group()
-    const receiver = makeReceiver(own)
+    const phoneDisplay = makeCanvas(360, 660)
+    const phoneScreenMap = own(new THREE.CanvasTexture(phoneDisplay.canvas))
+    phoneScreenMap.colorSpace = THREE.SRGBColorSpace
+    phoneScreenMap.anisotropy = Math.min(output.capabilities.getMaxAnisotropy(), 8)
+    const { phone: receiver, outline: phoneOutline, outlineMaterial: phoneOutlineMaterial } = makeReceiver(own, phoneScreenMap)
     const receiverBounds = fitPoints(receiver)
-    receiver.position.set(1.98, -0.48, -0.10)
-    receiver.rotation.set(0.15, -0.14, -0.07)
+    receiver.position.set(2.18, -0.36, -0.38)
+    receiver.rotation.set(0.42, 0.24, -0.04)
     radio.add(receiver)
     const ringGeometry = own(new THREE.RingGeometry(0.985, 1, 96).rotateX(-Math.PI / 2))
     const packetGeometry = own(new THREE.BoxGeometry(0.125, 0.049, 0.055))
@@ -608,6 +815,13 @@ export function createMotionTrackScene(
     let targetZoom = 1
     let explodeOverride: number | null = null
     let focusedPart: HardwarePartId = 'all'
+    let exercise: ExerciseId = 'curls'
+    let phoneHighlight = 0
+    let phoneTime = 0
+    let pulseBoost = 0
+    let lastBpm = 76
+    let lastPhoneFrame = -1
+    let lastPhoneExercise: ExerciseId | null = null
     let spotlightLayer: (typeof layers)[number] | undefined
     const pointer = new THREE.Vector2()
     const targetPointer = new THREE.Vector2()
@@ -677,10 +891,12 @@ export function createMotionTrackScene(
       const turns = 2 * smoothstep(p, 0.608, 0.805)
       const sync = smoothstep(p, 0.797, 0.906)
       const isHero = p < 0.242
-      const isSyncing = sync > 0.002
+      const isSyncing = sync > 0.002 || phoneHighlight > 0.02
       const motionDelta = reduced ? 0 : delta
       heroTime = isHero ? Math.min(heroDuration, heroTime + motionDelta) : 0
-      syncTime = isSyncing ? Math.min(syncDuration, syncTime + motionDelta) : 0
+      syncTime = isSyncing ? (phoneHighlight > 0.02 ? syncTime + motionDelta : Math.min(syncDuration, syncTime + motionDelta)) : 0
+      if (isSyncing) phoneTime += motionDelta
+      pulseBoost = Math.max(0, pulseBoost - delta * 1.15)
 
       const beforeCount = repTime < repDuration * repCountAt
       repTime = reduced ? repDuration : Math.min(repDuration, repTime + delta)
@@ -691,12 +907,19 @@ export function createMotionTrackScene(
       const repBend = repTime < repDuration ? Math.sin(Math.PI * repPhase) ** 2 : 0
       const bend = Math.sin(Math.PI * turns) ** 2 * (1 - 0.45 * repAxes) + repBend
       const curlAngle = Math.max(scrollCurl, repAxes)
-      const link = Math.max(sync, repLink)
 
-      const manualLift = focusedPart === 'all' ? explodeOverride : Math.max(0.9, explodeOverride ?? 0)
+      const manualLift = focusedPart === 'all'
+        ? explodeOverride
+        : focusedPart === 'phone'
+          ? (explodeOverride ?? 0)
+          : Math.max(0.9, explodeOverride ?? 0)
       const layerBlend = reduced ? 1 : 1 - Math.exp(-delta * 16)
       let layersMoving = false
       let maxHighlight = 0
+      const nextPhoneHighlight = Number(focusedPart === 'phone')
+      phoneHighlight = approach(phoneHighlight, nextPhoneHighlight, layerBlend)
+      if (phoneHighlight !== nextPhoneHighlight) layersMoving = true
+      const link = Math.max(sync, repLink, phoneHighlight)
       for (const layer of layers) {
         const nextLift = manualLift ?? separation(p, layer.delay)
         const nextHighlight = Number(layer.id === focusedPart)
@@ -758,11 +981,17 @@ export function createMotionTrackScene(
       const heroDrift = Math.sin(heroTime * 1.7) * (1 - orbit) * (1 - smoothstep(heroTime, 1.7, heroDuration))
       const syncDrift = Math.sin(syncTime * 1.4) * sync * (1 - smoothstep(syncTime, 2.7, syncDuration))
       const drift = (heroDrift + syncDrift) * 0.065
-      root.position.set(-0.16 * bend, bend * 0.34 + drift, -0.14 * bend)
+      const pressBoost = exercise === 'press' ? 0.22 : 0
+      const rowPull = exercise === 'row' ? -0.26 : 0
+      root.position.set(
+        -0.16 * bend - 0.62 * phoneHighlight,
+        bend * (0.34 + pressBoost) + drift,
+        -0.14 * bend + rowPull * bend + 0.52 * phoneHighlight,
+      )
       root.rotation.set(
-        0.065 - 0.11 * open + bend * 0.77 + pointer.y * 0.063,
+        0.065 - 0.11 * open + bend * (exercise === 'press' ? 0.52 : 0.77) + pointer.y * 0.063,
         -0.37 + orbit * 0.27 - sync * 0.19 + pointer.x * 0.10,
-        0.075 + bend * 0.29 - open * 0.052,
+        0.075 + bend * (exercise === 'row' ? 0.44 : 0.29) - open * 0.052,
       )
 
       axes.group.visible = curlAngle > 0.005
@@ -773,15 +1002,49 @@ export function createMotionTrackScene(
       })
       axes.materials.forEach(material => { material.opacity = 0.87 * curlAngle })
 
-      const linked = (sync > 0.66 && (reduced || syncTime > 0.51)) || repLink > 0.45
+      const linked = (sync > 0.66 && (reduced || syncTime > 0.51)) || repLink > 0.45 || phoneHighlight > 0.25
       radio.visible = link > 0.002
       root.updateMatrixWorld(true)
+      const currentBpm = Math.round(
+        exerciseLabels[exercise].baseBpm + pulseBoost + (reduced ? 0 : Math.sin(phoneTime * 0.9) * 1.3),
+      )
+      if (currentBpm !== lastBpm) {
+        lastBpm = currentBpm
+        options.onPulseChange?.(currentBpm)
+      }
       if (radio.visible) {
-        receiver.scale.setScalar(0.78 * link)
+        receiver.position.set(
+          lerp(2.18, 2.28, phoneHighlight),
+          lerp(-0.36, 0.22, phoneHighlight),
+          lerp(-0.38, -0.92, phoneHighlight),
+        )
+        receiver.rotation.set(
+          lerp(0.42, 1.06, phoneHighlight),
+          lerp(0.24, 0.62, phoneHighlight),
+          lerp(-0.04, 0, phoneHighlight),
+        )
+        receiver.scale.setScalar(lerp(0.84 * link, 1.02, phoneHighlight))
+        phoneOutline.visible = phoneHighlight > 0.015
+        phoneOutlineMaterial.opacity = 0.94 * phoneHighlight
         receiver.updateMatrixWorld(true)
+        const phoneTick = Math.floor(phoneTime * (coarsePointer.matches ? 4 : 12))
+        if (
+          phoneTick !== lastPhoneFrame
+          || exercise !== lastPhoneExercise
+          || reps !== lastReps
+          || linked !== lastSynced
+        ) {
+          drawPhoneScreen(phoneDisplay.ctx, reps, exercise, currentBpm, linked, phoneTime)
+          phoneScreenMap.needsUpdate = true
+          lastPhoneFrame = phoneTick
+          lastPhoneExercise = exercise
+        }
         path.v0.set(0.65, 0.72, -0.75).applyMatrix4(logic.matrixWorld)
-        path.v1.copy(path.v0).lerp(path.v3, 0.45)
-        path.v1.y += 0.38
+        path.v3.set(lerp(0, -0.45, phoneHighlight), 0.10, lerp(0, -0.10, phoneHighlight)).applyMatrix4(receiver.matrixWorld)
+        path.v1.copy(path.v0).lerp(path.v3, 0.40)
+        path.v1.y += lerp(0.38, 0.62, phoneHighlight)
+        path.v2.copy(path.v0).lerp(path.v3, 0.72)
+        path.v2.y += lerp(0.16, 0.34, phoneHighlight)
         let length = 0
         for (let index = 0; index <= trailPoints; index++) {
           path.getPoint(index / trailPoints, alongPath)
@@ -792,13 +1055,13 @@ export function createMotionTrackScene(
         }
         trailVertices.needsUpdate = true
         trailDistances.needsUpdate = true
-        trailMaterial.opacity = link * (linked ? 0.68 : 0.31)
+        trailMaterial.opacity = link * (linked ? 0.76 : 0.34)
         const sendingRep = repLink > 0.002
         for (const [index, packet] of packets.entries()) {
           let travel = reduced ? 0.25 + index * 0.24 : euclideanModulo(syncTime * 0.87 - index / 3, 1)
           if (sendingRep) travel = clamp((repPhase - 0.52) * 4.1 - index * 0.20, 0, 1)
           packet.position.copy(path.getPoint(travel, alongPath))
-          packet.material.opacity = (sendingRep ? repLink : sync) * Math.sin(Math.PI * travel)
+          packet.material.opacity = (sendingRep ? repLink : link) * Math.sin(Math.PI * travel)
           packet.rotation.y = 0.35 - travel * 0.62
         }
         for (const [index, ring] of rings.entries()) {
@@ -847,7 +1110,11 @@ export function createMotionTrackScene(
       direction.set(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation))
       right.set(Math.cos(azimuth), 0, -Math.sin(azimuth))
       up.crossVectors(direction, right)
-      focus.set(0.11 + open * 0.10 + link * 0.44, lerp(-0.14, -0.33, orbit) + open * 0.22 + bend * 0.32, -0.06)
+      focus.set(
+        0.11 + open * 0.10 + link * 0.48 + phoneHighlight * 0.34,
+        lerp(-0.14, -0.33, orbit) + open * 0.22 + bend * 0.32 + phoneHighlight * 0.12,
+        -0.06 - phoneHighlight * 0.18,
+      )
       focusOffset.set(0, 0, 0)
       for (const layer of layers) {
         if (layer.highlight === 0) continue
@@ -858,7 +1125,7 @@ export function createMotionTrackScene(
       const nextFov = lerp(35, 42, orbit) + open * 6 + scrollCurl * 3 - sync * 2
       camera.fov = nextFov
       const tangent = Math.tan(THREE.MathUtils.degToRad(nextFov * 0.5))
-      const fill = (frameWidth > 520 ? 0.95 : 0.93) - link * 0.026
+      const fill = (frameWidth > 520 ? 0.95 : 0.93) - link * 0.032 - phoneHighlight * 0.05
       const horizontal = tangent * frameWidth / height * fill
       const vertical = tangent * frameHeight / height * fill
       let distance = 0
@@ -869,7 +1136,7 @@ export function createMotionTrackScene(
       }
       distance = Math.max(distance, lerp(distance, fitDistance(axesBounds, horizontal, vertical), curlAngle))
       if (radio.visible) distance = Math.max(distance, lerp(distance, fitDistance(receiverBounds, horizontal, vertical), link))
-      const dolly = 1.0 + orbit * 0.045 + sync * 0.02
+      const dolly = 1.0 + orbit * 0.045 + sync * 0.02 + phoneHighlight * 0.16
       const inspectZoom = 1 + 0.38 * maxHighlight
       const magnification = clamp(zoom.value * inspectZoom, 0.82, 2.75)
       const highlight = spotlightLayer?.highlight ?? 0
@@ -897,16 +1164,18 @@ export function createMotionTrackScene(
       output.render(scene, camera)
       if (options.onCallout) {
         const activeLayer = spotlightLayer && spotlightLayer.highlight > 0.02 ? spotlightLayer : undefined
-        if (activeLayer && width > 0 && height > 0) {
-          calloutPoint.copy(activeLayer.center).applyMatrix4(activeLayer.object.matrixWorld).project(camera)
+        const phoneActive = phoneHighlight > 0.02
+        if ((activeLayer || phoneActive) && width > 0 && height > 0) {
+          const targetObj = phoneActive ? receiverBounds : activeLayer!
+          calloutPoint.copy(targetObj.center).applyMatrix4(targetObj.object.matrixWorld).project(camera)
           const cx = (calloutPoint.x * 0.5 + 0.5) * width
           const cy = (-calloutPoint.y * 0.5 + 0.5) * height
           let minX = cx
           let maxX = cx
           let minY = cy
           let maxY = cy
-          for (const corner of activeLayer.corners) {
-            calloutPoint.copy(corner).applyMatrix4(activeLayer.object.matrixWorld).project(camera)
+          for (const corner of targetObj.corners) {
+            calloutPoint.copy(corner).applyMatrix4(targetObj.object.matrixWorld).project(camera)
             const px = (calloutPoint.x * 0.5 + 0.5) * width
             const py = (-calloutPoint.y * 0.5 + 0.5) * height
             if (px < minX) minX = px
@@ -917,27 +1186,33 @@ export function createMotionTrackScene(
           let rawX = cx
           let rawY = lerp(minY, cy, 0.22)
           let quadrant: CalloutQuadrant = 'up-right'
-          if (activeLayer.id === 'cover') {
+          if (phoneActive) {
+            // Anchor cleanly on the outer top-right titanium bezel corner (outside the screen).
+            calloutPoint.set(0.49, 0.095, -0.82).applyMatrix4(receiver.matrixWorld).project(camera)
+            rawX = (calloutPoint.x * 0.5 + 0.5) * width
+            rawY = (-calloutPoint.y * 0.5 + 0.5) * height
+            quadrant = 'up-right'
+          } else if (activeLayer!.id === 'cover') {
             rawX = lerp(cx, maxX, 0.25)
             rawY = lerp(minY, cy, 0.22)
             quadrant = 'up-right'
-          } else if (activeLayer.id === 'oled') {
+          } else if (activeLayer!.id === 'oled') {
             rawX = lerp(cx, maxX, 0.65)
             rawY = lerp(minY, cy, 0.30)
             quadrant = 'up-right'
-          } else if (activeLayer.id === 'logic') {
+          } else if (activeLayer!.id === 'logic') {
             rawX = lerp(cx, minX, 0.35)
             rawY = lerp(minY, cy, 0.25)
             quadrant = 'up-left'
-          } else if (activeLayer.id === 'imu') {
+          } else if (activeLayer!.id === 'imu') {
             rawX = lerp(cx, maxX, 0.58)
             rawY = lerp(maxY, cy, 0.30)
             quadrant = 'down-right'
-          } else if (activeLayer.id === 'battery') {
+          } else if (activeLayer!.id === 'battery') {
             rawX = lerp(cx, minX, 0.52)
             rawY = lerp(maxY, cy, 0.28)
             quadrant = 'down-left'
-          } else if (activeLayer.id === 'strap') {
+          } else if (activeLayer!.id === 'strap') {
             rawX = lerp(cx, maxX, 0.45)
             rawY = lerp(maxY, cy, 0.26)
             quadrant = 'down-right'
@@ -950,7 +1225,7 @@ export function createMotionTrackScene(
           quadrant = `${resolvedV}-${resolvedH}` as CalloutQuadrant
           const anchorX = clamp(rawX, 36, Math.max(36, width - 36))
           const anchorY = clamp(rawY, 44, Math.max(44, height - 44))
-          const op = activeLayer.highlight
+          const op = phoneActive ? phoneHighlight : activeLayer!.highlight
           if (
             Math.abs(anchorX - lastCalloutX) > 0.3
             || Math.abs(anchorY - lastCalloutY) > 0.3
@@ -974,7 +1249,9 @@ export function createMotionTrackScene(
       }
 
       return !reduced && (
-        repTime < repDuration || (isHero && heroTime < heroDuration) || (isSyncing && syncTime < syncDuration)
+        repTime < repDuration || (isHero && heroTime < heroDuration)
+        || (isSyncing && (phoneHighlight > 0.02 || syncTime < syncDuration))
+        || pulseBoost > 0.05
         || layersMoving || scrollSpring.value !== targetProgress || yaw.value !== targetYaw || pitch.value !== targetPitch
         || zoom.value !== targetZoom
         || pointer.distanceToSquared(targetPointer) > 0.00001
@@ -1033,6 +1310,7 @@ export function createMotionTrackScene(
       fill.intensity = dark ? 0.28 : 0.44
       const outlineHex = dark ? 0xef9c7c : 0xa63a2b
       for (const layer of layers) layer.outlineMaterial.color.setHex(outlineHex)
+      phoneOutlineMaterial.color.setHex(outlineHex)
       shadow.material.color.setHex(dark ? 0x070606 : 0x6b655d)
       reflection.material.color.setHex(dark ? 0x423e39 : 0xf2eee7)
       const radioColor = dark ? 0x68acee : 0x2b6cb0
@@ -1107,11 +1385,19 @@ export function createMotionTrackScene(
       setFocusedPart(part: HardwarePartId) {
         if (part === focusedPart) return
         focusedPart = part
-        spotlightLayer = layers.find(layer => layer.id === part) ?? spotlightLayer
+        spotlightLayer = part === 'phone' ? undefined : (layers.find(layer => layer.id === part) ?? spotlightLayer)
+        requestFrame()
+      },
+      setExercise(next: ExerciseId) {
+        if (next === exercise) return
+        exercise = next
+        pulseBoost = Math.min(10, pulseBoost + 2.5)
+        lastPhoneExercise = null
         requestFrame()
       },
       triggerRep() {
         if (disposed || repTime < repDuration) return false
+        pulseBoost = Math.min(14, pulseBoost + 4.5)
         if (reduced) advanceRep()
         else repTime = 0
         requestFrame()

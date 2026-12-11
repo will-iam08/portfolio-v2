@@ -97,6 +97,8 @@ export function MotionTrackShowcase({
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const framingRef = useRef<HTMLDivElement>(null)
+  const calloutRef = useRef<HTMLDivElement>(null)
+  const calloutStemRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<ReturnType<typeof createMotionTrackScene> | null>(null)
   const latestTheme = useRef(theme)
   const visibleRef = useRef(false)
@@ -121,7 +123,9 @@ export function MotionTrackShowcase({
   const [zoom, setZoom] = useState(1)
   const [reps, setReps] = useState(8)
   const dark = theme === 'dark'
-  const selectedSpec = hardwareSpecs.find(({ id }) => id === workbench.part)
+  const selectedIndex = hardwareSpecs.findIndex(({ id }) => id === workbench.part)
+  const selectedSpec = selectedIndex >= 0 ? hardwareSpecs[selectedIndex] : undefined
+  const selectedCode = selectedIndex >= 0 ? String(selectedIndex + 1).padStart(2, '0') : ''
   const exploded = workbench.part !== 'all' || (workbench.explode === null ? activeBeat === 1 : workbench.explode === 1)
   const canReset = hasOrbit || workbench.explode !== null || workbench.part !== 'all' || Math.abs(zoom - 1) > 0.02
   const commandNonce = externalCommand?.nonce
@@ -238,7 +242,21 @@ export function MotionTrackShowcase({
       try {
         const scene = factory(container, framing, latestTheme.current, () => {
           if (!disposed && !unavailable) setView('scene')
-        }, { onRepChange: setReps })
+        }, {
+          onRepChange: setReps,
+          onCallout: (x, y, opacity, quadrant) => {
+            const node = calloutRef.current
+            if (!node) return
+            if (opacity <= 0.015) {
+              node.style.opacity = '0'
+              return
+            }
+            node.style.opacity = opacity.toFixed(3)
+            node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+            const stem = calloutStemRef.current
+            if (stem) stem.dataset.quadrant = quadrant
+          },
+        })
         sceneRef.current = scene
         scene.canvas.addEventListener('webglcontextlost', sceneUnavailable)
         scene.setReducedMotion(motion.matches)
@@ -327,6 +345,7 @@ export function MotionTrackShowcase({
     function zoomOnWheel(event: WheelEvent) {
       if (!event.ctrlKey || !sceneRef.current) return
       event.preventDefault()
+      event.stopPropagation()
       updateZoom(latestZoom.current * Math.exp(-event.deltaY * 0.008))
     }
 
@@ -604,7 +623,6 @@ export function MotionTrackShowcase({
 
               <div
                 ref={framingRef}
-                data-lenis-prevent-wheel
                 data-cursor={view === 'scene' ? (dragging ? 'ORBIT' : 'DRAG') : undefined}
                 onPointerDown={startDrag}
                 onPointerMove={movePointer}
@@ -619,6 +637,38 @@ export function MotionTrackShowcase({
                 className="relative min-h-0 min-w-0 touch-pan-y overflow-hidden select-none data-[cursor=DRAG]:cursor-grab data-[cursor=ORBIT]:cursor-grabbing"
               >
                 <div ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0" />
+                <div
+                  ref={calloutRef}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 left-0 z-10 will-change-[transform,opacity]"
+                  style={{ opacity: 0 }}
+                >
+                  <span className="absolute -top-[6px] -left-[6px] grid size-3 place-items-center rounded-full border border-[var(--accent-fg)]/80">
+                    <span className="size-1.5 rounded-full bg-[var(--accent-fg)]" />
+                  </span>
+                  <div
+                    ref={calloutStemRef}
+                    data-quadrant="up-right"
+                    className="group relative"
+                  >
+                    <svg
+                      width="40"
+                      height="26"
+                      viewBox="0 0 40 26"
+                      fill="none"
+                      className="absolute -top-[26px] left-[3px] text-[var(--accent-fg)] group-data-[quadrant=up-left]:left-[-43px] group-data-[quadrant=up-left]:-scale-x-100 group-data-[quadrant=down-right]:top-[0px] group-data-[quadrant=down-right]:-scale-y-100 group-data-[quadrant=down-left]:top-[0px] group-data-[quadrant=down-left]:left-[-43px] group-data-[quadrant=down-left]:-scale-x-100 group-data-[quadrant=down-left]:-scale-y-100"
+                    >
+                      <path d="M0 26 L18 6 L40 6" stroke="currentColor" strokeWidth="1" strokeOpacity="0.86" />
+                    </svg>
+                    {selectedSpec && (
+                      <div className="absolute -top-[33px] left-[42px] flex items-center gap-1.5 border border-[var(--accent-fg)]/45 bg-[var(--elevated)]/94 px-2 py-1 font-mono text-[10px] leading-none tracking-[0.09em] whitespace-nowrap text-[var(--ink)] uppercase backdrop-blur-xs group-data-[quadrant=up-left]:right-[42px] group-data-[quadrant=up-left]:left-auto group-data-[quadrant=down-right]:top-[11px] group-data-[quadrant=down-left]:top-[11px] group-data-[quadrant=down-left]:right-[42px] group-data-[quadrant=down-left]:left-auto">
+                        <span className="text-[var(--accent-fg)]">{selectedCode}</span>
+                        <span className="text-[var(--hairline)]">/</span>
+                        <span>{selectedSpec.shortLabel}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
                 {view !== 'scene' && (
                   <img
                     src={`${import.meta.env.BASE_URL}showcase/motiontrack.avif`}
@@ -644,29 +694,65 @@ export function MotionTrackShowcase({
             </div>
 
             <div className={`relative col-start-1 row-start-2 grid min-w-0 lg:row-start-1 lg:self-center ${panel}`}>
-              {showcaseBeats.map((item, index) => (
+              <div className={`col-start-1 row-start-1 grid transition-opacity duration-250 ${selectedSpec ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+                {showcaseBeats.map((item, index) => (
+                  <article
+                    key={item.id}
+                    id={`showcase-${item.id}`}
+                    data-chapter-index={index}
+                    aria-labelledby={`showcase-${item.id}-title`}
+                    aria-hidden={Boolean(selectedSpec) || activeBeat !== index}
+                    style={initialChapterStyle(index)}
+                    className={`col-start-1 row-start-1 min-w-0 self-center px-3.5 py-2.5 will-change-[opacity,transform] sm:px-5 lg:p-6 [@media(max-height:440px)]:py-2 ${activeBeat !== index ? 'pointer-events-none' : ''}`}
+                  >
+                    <p className="flex items-center gap-2 font-mono text-[10px] leading-tight tracking-[0.12em] text-[var(--accent-fg)] uppercase lg:text-[11px]">
+                      <span aria-hidden="true" className="h-px w-3.5 bg-current lg:w-5" />
+                      {item.kicker}
+                    </p>
+                    <p className="mt-1.5 font-sans text-[13px] leading-[1.42] text-pretty text-[var(--muted)] sm:text-sm lg:mt-3 lg:leading-relaxed [@media(max-height:440px)]:text-xs">
+                      {item.body}
+                    </p>
+                    <dl className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-[var(--hairline)] pt-2 font-mono text-[10px] leading-tight lg:mt-4 lg:pt-3 lg:text-[11px] [@media(max-height:440px)]:hidden">
+                      <dt className="text-[var(--muted)]">{item.telemetryLabel}</dt>
+                      <dd className="font-medium text-[var(--accent-fg)]">{item.telemetryValue}</dd>
+                    </dl>
+                  </article>
+                ))}
+              </div>
+              {selectedSpec && (
                 <article
-                  key={item.id}
-                  id={`showcase-${item.id}`}
-                  data-chapter-index={index}
-                  aria-labelledby={`showcase-${item.id}-title`}
-                  aria-hidden={activeBeat !== index}
-                  style={initialChapterStyle(index)}
-                  className={`col-start-1 row-start-1 min-w-0 self-center px-3.5 py-2.5 will-change-[opacity,transform] sm:px-5 lg:p-6 [@media(max-height:440px)]:py-2 ${activeBeat !== index ? 'pointer-events-none' : ''}`}
+                  key={selectedSpec.id}
+                  aria-live="polite"
+                  className="col-start-1 row-start-1 min-w-0 self-center px-3.5 py-2.5 sm:px-5 lg:p-6 [@media(max-height:440px)]:py-2"
                 >
-                  <p className="flex items-center gap-2 font-mono text-[10px] leading-tight tracking-[0.12em] text-[var(--accent-fg)] uppercase lg:text-[11px]">
-                    <span aria-hidden="true" className="h-px w-3.5 bg-current lg:w-5" />
-                    {item.kicker}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="flex items-center gap-2 font-mono text-[10px] leading-tight tracking-[0.12em] text-[var(--accent-fg)] uppercase lg:text-[11px]">
+                      <span aria-hidden="true" className="h-px w-3.5 bg-current lg:w-5" />
+                      Component {selectedCode} / {String(hardwareSpecs.length).padStart(2, '0')}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorkbench(current => ({ ...current, part: 'all' }))
+                        onSound?.('tick')
+                      }}
+                      className="font-mono text-[10px] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
+                    >
+                      Close ×
+                    </button>
+                  </div>
+                  <h4 className="mt-1.5 font-serif text-lg leading-[1.15] font-normal tracking-[-0.015em] text-[var(--ink)] sm:text-xl lg:mt-2 lg:text-[1.4rem]">
+                    {selectedSpec.label}
+                  </h4>
+                  <p className="mt-1.5 font-sans text-[12.5px] leading-[1.48] text-pretty text-[var(--ink)]/88 sm:text-[13.5px] lg:mt-2.5 lg:leading-[1.58] [@media(max-height:440px)]:text-xs">
+                    {selectedSpec.detail}
                   </p>
-                  <p className="mt-1.5 font-sans text-[13px] leading-[1.42] text-pretty text-[var(--muted)] sm:text-sm lg:mt-3 lg:leading-relaxed [@media(max-height:440px)]:text-xs">
-                    {item.body}
-                  </p>
-                  <dl className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-[var(--hairline)] pt-2 font-mono text-[10px] leading-tight lg:mt-4 lg:pt-3 lg:text-[11px] [@media(max-height:440px)]:hidden">
-                    <dt className="text-[var(--muted)]">{item.telemetryLabel}</dt>
-                    <dd className="font-medium text-[var(--accent-fg)]">{item.telemetryValue}</dd>
+                  <dl className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 border-t border-[var(--hairline)] pt-2 font-mono text-[10px] leading-tight lg:mt-3.5 lg:pt-2.5 lg:text-[11px] [@media(max-height:440px)]:hidden">
+                    <dt className="text-[var(--muted)]">Spec</dt>
+                    <dd className="font-medium text-[var(--accent-fg)]">{selectedSpec.spec}</dd>
                   </dl>
                 </article>
-              ))}
+              )}
             </div>
 
             <div role="group" aria-label="Showcase chapters" className="col-start-3 row-start-1 hidden items-center justify-end lg:flex">
@@ -685,16 +771,11 @@ export function MotionTrackShowcase({
 
           <footer className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1.5 border-t border-[var(--hairline)] pt-2 sm:gap-x-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
             <div className="col-span-2 min-w-0 lg:col-span-1">
-              <div role="status" className="mb-1.5">
-                <p className="font-mono text-[11px] leading-tight text-[var(--muted)]">
-                  {selectedSpec ? (
-                    <><span className="text-[var(--ink)]">{selectedSpec.label}</span> · {selectedSpec.spec}</>
-                  ) : 'Select a component to inspect · Drag to orbit · Pinch or +/- to zoom'}
-                </p>
-                {selectedSpec && (
-                  <p className="mt-1 max-w-[56ch] text-[12px] leading-[1.45] text-[var(--ink)]/82 sm:text-[12.5px]">{selectedSpec.detail}</p>
-                )}
-              </div>
+              <p role="status" className="mb-1.5 font-mono text-[11px] leading-tight text-[var(--muted)]">
+                {selectedSpec ? (
+                  <>Inspecting <span className="text-[var(--ink)]">{selectedSpec.label}</span> · Click again or Reset to exit</>
+                ) : 'Select a component · Drag to orbit · Pinch or +/- to zoom'}
+              </p>
               <div role="group" aria-label="Hardware components" className={`grid w-full grid-cols-6 divide-x divide-[var(--hairline)] sm:flex sm:w-fit ${panel}`}>
                 {hardwareSpecs.map(part => (
                   <button

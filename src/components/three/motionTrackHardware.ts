@@ -469,7 +469,7 @@ export function buildHardware(own: OwnResource, oledTexture: THREE.Texture) {
   })
   graphic(imu, [0.647, 0.778], [imuX, 0.327, imuZ], imuArt)
   blocks(imu, gold, [0.056, 0.024, 0.073], Array.from({ length: 4 }, (_, pin) =>
-    [imuX - 0.223 + pin * 0.132, 0.34, imuZ + 0.322]))
+    [imuX - 0.245 + pin * 0.128, 0.34, imuZ + 0.322]))
   blocks(imu, solder, [0.029, 0.010, 0.039], Array.from({ length: 5 }, (_, pin) =>
     [imuX - 0.134 + pin * 0.042, 0.333, imuZ + 0.08]))
   blocks(imu, ceramic, [0.062, 0.022, 0.036], [[imuX + 0.18, 0.334, imuZ - 0.10], [imuX + 0.18, 0.334, imuZ - 0.161]])

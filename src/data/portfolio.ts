@@ -334,34 +334,34 @@ export const hobbies: HobbyActivity[] = [
 
 export const hardwareSpecs: HardwareSpec[] = [
   {
-    id: 'cover', label: 'Shell', shortLabel: 'Shell',
-    spec: 'Matte white 3D-printed PLA',
-    detail: 'The PLA shell encloses the ESP32 and exposes the lower USB-C recharge slot. Side lugs guide the strap.',
+    id: 'cover', label: '3D-Printed PLA Shell', shortLabel: 'Shell',
+    spec: 'Matte PLA · Magnetic lid · USB-C slot',
+    detail: 'The matte white PLA enclosure houses every electronic module inside a compact forearm profile built for older adults. A solid molded front wall keeps the ESP32 completely sealed inside, leaving only a recessed lower opening for the battery’s USB-C recharge port. Recessed perimeter magnets hold the top lid aligned over the OLED window while integrated side lugs anchor the strap.',
   },
   {
-    id: 'oled', label: 'SSD1306 OLED', shortLabel: 'OLED',
-    spec: 'I²C GPIO 21/22 · Live rep count',
-    detail: 'The monochrome OLED shows the running rep count and Bluetooth sync status during a set.',
+    id: 'oled', label: 'SSD1306 OLED Display', shortLabel: 'OLED',
+    spec: 'I²C GPIO 21/22 · Live rep counter',
+    detail: 'The monochrome SSD1306 screen sits flush beneath the top cutout so users can glance at their live rep count mid-set without reaching for a phone. It connects to the ESP32 over a dedicated I²C bus on GPIO 21 and 22, updating the digit display, progress bar, and live motion waveform in real time. A top-right Bluetooth indicator also confirms when the wearable is synced with the companion app.',
   },
   {
-    id: 'logic', label: 'ESP32-WROOM', shortLabel: 'ESP32',
-    spec: 'On-device rep detection · Bluetooth LE',
-    detail: 'Inside the shell, the controller reads the IMU, counts reps, and sends rep events over Bluetooth LE.',
+    id: 'logic', label: 'ESP32-WROOM Controller', shortLabel: 'ESP32',
+    spec: 'Dual I²C · On-device C++ · Bluetooth LE',
+    detail: 'Mounted centrally inside the enclosure, the ESP32-WROOM runs our C++ rep-detection firmware and acts as the hub for both I²C buses and battery power. It continuously polls the IMU on GPIO 32/33, drives the OLED on GPIO 21/22, and streams completed rep events to the companion iPhone app over Bluetooth LE. If the wireless connection drops mid-workout, the controller keeps counting locally and queues pending events in an on-device ring buffer.',
   },
   {
-    id: 'imu', label: 'MPU6050', shortLabel: 'MPU6050',
-    spec: 'I²C GPIO 32/33 · 6-axis IMU',
-    detail: 'The accelerometer and gyroscope track forearm motion so firmware can check each rep’s range and timing.',
+    id: 'imu', label: 'MPU6050 6-Axis IMU', shortLabel: 'MPU6050',
+    spec: 'I²C GPIO 32/33 · Accel + gyroscope',
+    detail: 'The MPU6050 combines a 3-axis accelerometer and 3-axis gyroscope to measure forearm tilt, angular velocity, and lift cadence during curls, presses, and rows. Wired to the ESP32 over I²C on GPIO 32 and 33, its readings let the firmware verify both range of motion and timing before counting a rep on the return. In testing across standard exercises, this orientation pipeline achieved 90–100% rep-detection accuracy.',
   },
   {
-    id: 'battery', label: 'LiPo Battery', shortLabel: 'LiPo',
-    spec: '3.7 V pouch · USB-C recharge',
-    detail: 'The concept’s pouch cell powers the ESP32. A dedicated USB-C charger board recharges the cell.',
+    id: 'battery', label: 'LiPo Cell & Charger', shortLabel: 'LiPo',
+    spec: '3.7 V pouch · Dedicated USB-C charger',
+    detail: 'In this 3D hardware concept, a flat 3.7 V LiPo pouch cell sits in the lower tray and feeds regulated power directly to the ESP32’s VIN and GND pins. A dedicated charger PCB paired with the cell exposes the enclosure’s only external USB-C slot so users recharge the battery without opening the shell. Our original benchtop team prototype used a 9 V battery with a breadboard voltage regulator before migrating to this compact layout.',
   },
   {
-    id: 'strap', label: 'Strap', shortLabel: 'Strap',
-    spec: 'Woven pass-through forearm band',
-    detail: 'The woven band threads through both printed lugs and adjusts at the buckle for a snug forearm fit.',
+    id: 'strap', label: 'Single-Pass Forearm Strap', shortLabel: 'Strap',
+    spec: 'Single woven band · Pass-through lugs',
+    detail: 'A single continuous woven nylon band threads cleanly through the printed pass-through lugs beneath the lower shell. Keeping the strap as one uninterrupted pass simplifies putting the wearable on and keeps the sensor seated flush against the forearm during movement. A low-profile buckle lets users adjust tension quickly so the IMU stays stable without sliding through a set.',
   },
 ]
 

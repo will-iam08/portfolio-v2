@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { MouseEvent, ReactNode } from 'react'
+import type { MouseEvent, ReactNode, RefObject } from 'react'
 import {
   AnimatePresence,
   motion,
-  useMotionValueEvent,
-  useReducedMotion,
-  useScroll,
-  useSpring,
   type Variants,
 } from 'motion/react'
 import { Menu, Moon, Search, Sun, Volume2, VolumeX, X } from 'lucide-react'
@@ -46,37 +42,62 @@ const menuItem: Variants = {
   show: { y: 0, opacity: 1, transition: { duration: 0.32, ease: EASE } },
 }
 
-function useActiveSection() {
+function useActiveSection(progressRef: RefObject<HTMLSpanElement | null>, onScrolledChange: (scrolled: boolean) => void) {
   const [active, setActive] = useState<string | undefined>()
 
   useEffect(() => {
     let frame = 0
+    let maxScroll = 1
+    let lastScrolled = window.scrollY > ELEVATE_AFTER
+    let stops: { id: (typeof links)[number]['id']; top: number }[] = []
+
+    function measure() {
+      const y = window.scrollY
+      maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+      stops = links
+        .map(({ id }) => {
+          const el = document.getElementById(id)
+          return el ? { id, top: el.getBoundingClientRect().top + y } : null
+        })
+        .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+        .reverse()
+      read()
+    }
+
     function read() {
       frame = 0
-      const line = Math.max(80, window.innerHeight * 0.36)
-      const atBottom = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
-      // Looked up on every read: a chapter that mounts late (the lazy showcase) is picked up as soon as it exists.
-      const sections = links
-        .map(({ id }) => document.getElementById(id))
-        .filter((section): section is HTMLElement => section !== null)
-        .reverse()
-      setActive((atBottom ? sections[0] : sections.find(section => section.getBoundingClientRect().top <= line))?.id)
+      const y = window.scrollY
+      const nextScrolled = y > ELEVATE_AFTER
+      if (nextScrolled !== lastScrolled) {
+        lastScrolled = nextScrolled
+        onScrolledChange(nextScrolled)
+      }
+      if (progressRef.current) {
+        const p = Math.min(1, Math.max(0, y / maxScroll))
+        progressRef.current.style.transform = `scaleX(${p.toFixed(4)})`
+      }
+      const line = y + Math.max(80, window.innerHeight * 0.36)
+      const atBottom = y > 0 && y >= maxScroll - 2
+      const next = (atBottom ? stops[0] : stops.find(section => section.top <= line))?.id
+      setActive(current => (current === next ? current : next))
     }
+
     function schedule() {
       if (!frame) frame = requestAnimationFrame(read)
     }
-    const resize = new ResizeObserver(schedule)
+
+    const resize = new ResizeObserver(measure)
     resize.observe(document.body)
     window.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', schedule)
-    schedule()
+    window.addEventListener('resize', measure, { passive: true })
+    measure()
     return () => {
       cancelAnimationFrame(frame)
       resize.disconnect()
       window.removeEventListener('scroll', schedule)
-      window.removeEventListener('resize', schedule)
+      window.removeEventListener('resize', measure)
     }
-  }, [])
+  }, [onScrolledChange, progressRef])
 
   return active
 }
@@ -104,17 +125,8 @@ export function Navbar({ theme, shortcut, soundEnabled, onToggleTheme, onToggleS
   const [scrolled, setScrolled] = useState(() => window.scrollY > ELEVATE_AFTER)
   const headerRef = useRef<HTMLElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
-  const active = useActiveSection()
-  const reduced = useReducedMotion()
-
-  // Scroll progress rides the bar's bottom hairline. Sprung, so it trails the page a touch and
-  // settles; with reduced motion it simply tracks the scroll position.
-  const { scrollY, scrollYProgress } = useScroll()
-  const glide = useSpring(scrollYProgress, { stiffness: 150, damping: 26, mass: 0.35, restDelta: 0.0005 })
-  useMotionValueEvent(scrollY, 'change', latest => {
-    const next = latest > ELEVATE_AFTER
-    setScrolled(current => (current === next ? current : next))
-  })
+  const progressRef = useRef<HTMLSpanElement>(null)
+  const active = useActiveSection(progressRef, setScrolled)
 
   useEffect(() => {
     if (!menuOpen) return
@@ -310,10 +322,11 @@ export function Navbar({ theme, shortcut, soundEnabled, onToggleTheme, onToggleS
       </AnimatePresence>
 
       {/* Scroll progress: a thin vermilion line riding the bar's bottom hairline */}
-      <motion.span
+      <span
+        ref={progressRef}
         aria-hidden="true"
-        style={{ scaleX: reduced ? scrollYProgress : glide }}
-        className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] origin-left bg-accent"
+        style={{ transform: 'scaleX(0)' }}
+        className="pointer-events-none absolute inset-x-0 -bottom-px h-[2px] origin-left bg-accent will-change-transform"
       />
     </header>
   )

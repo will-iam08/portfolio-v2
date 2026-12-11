@@ -4,8 +4,6 @@ import {
   AnimatePresence,
   motion,
   useReducedMotion,
-  useScroll,
-  useTransform,
   type MotionStyle,
 } from 'motion/react'
 import { ArrowRight } from 'lucide-react'
@@ -36,6 +34,10 @@ const LEDGER_COLUMNS =
   'grid-cols-[2.75rem_minmax(0,1fr)] md:grid-cols-[3.25rem_minmax(0,1fr)_9.5rem_3.25rem_8rem] xl:grid-cols-[3.25rem_minmax(0,1fr)_9.5rem_3.25rem_8rem_5.5rem]'
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
+const smoothstep = (value: number) => {
+  const t = clamp01(value)
+  return t * t * (3 - 2 * t)
+}
 /** Pull quotes arrive with or without their own quote marks; the page supplies the marks. */
 const stripQuotes = (text: string) => text.trim().replace(/^[“”"']+|[“”"']+$/g, '')
 const paragraphs = (text: string) => text.split(/\n{2,}/).map(part => part.trim()).filter(Boolean)
@@ -150,7 +152,7 @@ function PosterImage({ film, tilt, delay, veil }: {
           alt={`${film.title} (${film.year}) theatrical poster`}
           width={900}
           height={1350}
-          loading="lazy"
+          loading="eager"
           decoding="async"
           className="absolute inset-0 size-full object-cover"
         />
@@ -158,7 +160,7 @@ function PosterImage({ film, tilt, delay, veil }: {
         {!tilt.reduced && veil && (
           <motion.span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[#0c0b0a]"
+            className="pointer-events-none absolute inset-0 bg-[#0c0b0a] will-change-[opacity]"
             initial={{ opacity: 0.94 }}
             whileInView={{ opacity: 0 }}
             viewport={{ once: true, amount: 0.3 }}
@@ -240,8 +242,13 @@ const FilmCard = memo(function FilmCard({ film, index, tied, tieStart, veil, onO
         Lifetime number {Number(film.rank)}{tied ? ', tied' : ''}. Opens my screening notes.
       </span>
       <p className="mt-3 line-clamp-2 font-serif text-[1.0625rem] leading-[1.35] text-muted italic">
-        “{stripQuotes(film.pullQuote)}”
+        “{stripQuotes(film.famousQuote?.line ?? film.pullQuote)}”
       </p>
+      {film.famousQuote && (
+        <p className="mt-1.5 font-mono text-[10.5px] tracking-[0.12em] text-brass/80 uppercase">
+          — {film.famousQuote.speaker}
+        </p>
+      )}
     </li>
   )
 })
@@ -286,7 +293,17 @@ function Spotlight({ film, veil, onOpen, onEngage, onRelease }: CardProps & { ve
           {film.director}, {film.year}
           {runtime && <>, <span className="whitespace-nowrap">{runtime}</span></>}
         </p>
-        <div className="mt-8 max-w-[58ch] space-y-4 text-pretty text-base leading-[1.75] text-ink/85">
+        {film.famousQuote && (
+          <figure className="mt-7 border-l border-brass/50 pl-4">
+            <blockquote className="font-serif text-[1.45rem] leading-[1.2] text-ink italic">
+              “{stripQuotes(film.famousQuote.line)}”
+            </blockquote>
+            <figcaption className="mt-1.5 font-mono text-[10.5px] tracking-[0.14em] text-brass/85 uppercase">
+              — {film.famousQuote.speaker}
+            </figcaption>
+          </figure>
+        )}
+        <div className="mt-7 max-w-[58ch] space-y-4 text-pretty text-base leading-[1.75] text-ink/85">
           {take.map(paragraph => (
             <p key={paragraph}>{paragraph}</p>
           ))}
@@ -606,6 +623,8 @@ function ScreeningIndex({ films, rankCounts, onOpen, onEngage, onRelease }: {
 
 export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionProps) {
   const sectionRef = useRef<HTMLElement>(null)
+  const curtainRef = useRef<HTMLDivElement>(null)
+  const veilRef = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion()
   const [program, setProgram] = useState<Program>('all')
   const [view, setView] = useState<View>('wall')
@@ -613,56 +632,116 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
   const [driven, setDriven] = useState(false)
   const mood = useMood()
 
-  // House lights dimming: when #theatre occupies the main viewport, the entire page smoothly dims
-  // from bone paper to cinema charcoal (#0e0e0d) with zero hard horizontal edge or box cut.
-  // Leaving upward into Projects or downward into About brings the house lights smoothly back up.
+  // Single IntersectionObserver-gated GPU scroll driver:
+  // Drives both the house-lights curtain (.cinema-curtain) and overhead projector (.theatre-sky__veil)
+  // via compositor-only opacity with zero Framer Motion useScroll overhead and zero <html> root style
+  // invalidation. In Dark Mode, zero DOM attributes or CSS variables change during scroll.
   useEffect(() => {
-    const el = sectionRef.current
-    if (!el) return
-    let raf = 0
-    let active = false
+    const section = sectionRef.current
+    const curtain = curtainRef.current
+    const veil = veilRef.current
+    if (!section || !curtain || !veil) return
 
-    function syncHouseLights() {
-      raf = 0
-      const rect = el!.getBoundingClientRect()
-      const vh = window.innerHeight || 900
-      const inTheatre = rect.top < vh * 0.54 && rect.bottom > vh * 0.36
-      if (inTheatre !== active) {
-        active = inTheatre
-        if (active) document.documentElement.dataset.cinema = 'true'
-        else delete document.documentElement.dataset.cinema
+    const motionPref = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let raf = 0
+    let near = false
+    let headerInk = false
+    let projectsInk = false
+    let aboutInk = false
+    let lastAtmosphere = -1
+    let lastNearTop = false
+    let lastNearBottom = false
+
+    function setFlag(el: HTMLElement | null, on: boolean) {
+      if (!el) return
+      if (on) el.dataset.cinemaInk = 'true'
+      else delete el.dataset.cinemaInk
+    }
+
+    function applyInk(active: boolean, nearTop: boolean, nearBottom: boolean) {
+      const dark = document.documentElement.classList.contains('dark')
+      const wantHeader = active && !dark
+      const wantProjects = wantHeader && nearTop
+      const wantAbout = wantHeader && nearBottom
+      ;(window as { __theatreCinema?: boolean }).__theatreCinema = active
+      if (wantHeader !== headerInk) {
+        headerInk = wantHeader
+        setFlag(document.querySelector<HTMLElement>('header'), wantHeader)
+      }
+      if (wantProjects !== projectsInk) {
+        projectsInk = wantProjects
+        setFlag(document.getElementById('projects'), wantProjects)
+      }
+      if (wantAbout !== aboutInk) {
+        aboutInk = wantAbout
+        setFlag(document.getElementById('about'), wantAbout)
       }
     }
 
-    function schedule() {
-      if (!raf) raf = requestAnimationFrame(syncHouseLights)
+    function sync() {
+      raf = 0
+      const rect = section!.getBoundingClientRect()
+      const vh = window.innerHeight || 900
+      let atmosphere: number
+      if (motionPref.matches) {
+        atmosphere = rect.top < vh * 0.54 && rect.bottom > vh * 0.36 ? 1 : 0
+      } else {
+        const enter = smoothstep((vh * 0.9 - rect.top) / (vh * 0.6))
+        const exit = smoothstep((vh * 0.92 - rect.bottom) / (vh * 0.6))
+        atmosphere = enter * (1 - exit)
+      }
+
+      const quantized = atmosphere <= 0.002 ? 0 : atmosphere >= 0.998 ? 1 : Math.round(atmosphere * 200) / 200
+      if (quantized !== lastAtmosphere) {
+        lastAtmosphere = quantized
+        const visible = quantized > 0 ? 'visible' : 'hidden'
+        const opacity = String(quantized)
+        curtain!.style.visibility = visible
+        curtain!.style.opacity = opacity
+        veil!.style.visibility = visible
+        veil!.style.opacity = opacity
+      }
+
+      lastNearTop = rect.top > -vh * 0.35
+      lastNearBottom = rect.bottom < vh * 1.35
+      applyInk(quantized >= 0.48, lastNearTop, lastNearBottom)
     }
 
-    syncHouseLights()
+    function schedule() {
+      if ((near || lastAtmosphere > 0) && !raf) raf = requestAnimationFrame(sync)
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        near = entry.isIntersecting
+        if (!raf) raf = requestAnimationFrame(sync)
+      },
+      { rootMargin: '110% 0px 110% 0px' },
+    )
+    const themeObserver = new MutationObserver(() => {
+      applyInk(lastAtmosphere >= 0.48, lastNearTop, lastNearBottom)
+    })
+
+    observer.observe(section)
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     window.addEventListener('scroll', schedule, { passive: true })
     window.addEventListener('resize', schedule, { passive: true })
+    motionPref.addEventListener('change', schedule)
+    sync()
+
     return () => {
       cancelAnimationFrame(raf)
+      observer.disconnect()
+      themeObserver.disconnect()
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
-      delete document.documentElement.dataset.cinema
+      motionPref.removeEventListener('change', schedule)
+      ;(window as { __theatreCinema?: boolean }).__theatreCinema = false
+      setFlag(document.querySelector<HTMLElement>('header'), false)
+      setFlag(document.getElementById('projects'), false)
+      setFlag(document.getElementById('about'), false)
     }
   }, [])
-
-  // Overhead projector lamp warms up smoothly once the room enters, and dims cleanly back to 0 on exit.
-  const { scrollYProgress: enterProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start 0.92', 'start 0.25'],
-  })
-  const { scrollYProgress: exitProgress } = useScroll({
-    target: sectionRef,
-    offset: ['end 0.95', 'end 0.30'],
-  })
-  const projectorOpacity = useTransform([enterProgress, exitProgress], ([enter, exit]) => {
-    const e = Math.min(1, Math.max(0, Number(enter)))
-    const x = Math.min(1, Math.max(0, Number(exit)))
-    return e * (1 - x)
-  })
 
   const lifetime = films.filter(film => film.isLifetimeTop3)
   const picks = films.filter(film => !film.isLifetimeTop3)
@@ -705,12 +784,10 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
       className="theatre-room"
       style={moodRgb ? ({ '--theatre-mood': moodRgb } as CSSProperties) : undefined}
     >
-      {/* The projector, pinned under the nav. Warms up softly once the house lights dim. */}
+      {/* GPU-composited house-lights curtain + overhead projector layer (unclipped, zero root repaint). */}
+      <div ref={curtainRef} className="cinema-curtain" aria-hidden="true" />
       <div className="theatre-sky" aria-hidden="true">
-        <motion.div
-          className="theatre-sky__veil"
-          style={reduced ? undefined : { opacity: projectorOpacity }}
-        >
+        <div ref={veilRef} className="theatre-sky__veil">
           <AnimatePresence initial={false}>
             <motion.span
               key={lightKey}
@@ -722,7 +799,7 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
               transition={{ duration: 0.9, ease: 'easeOut' }}
             />
           </AnimatePresence>
-        </motion.div>
+        </div>
       </div>
 
       <div className="mx-auto max-w-[84rem] px-5 pt-28 pb-28 sm:px-8 lg:px-12 lg:pt-40 lg:pb-40">

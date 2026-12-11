@@ -7,7 +7,9 @@ const EASE_OUT_EXPO = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
 const CURSOR_HIDE_CSS = `
 html[data-custom-cursor='true'],
-html[data-custom-cursor='true'] * {
+html[data-custom-cursor='true'] *,
+html[data-custom-cursor='true'] *::before,
+html[data-custom-cursor='true'] *::after {
   cursor: none !important;
 }
 html[data-custom-cursor='true'] :is(input, textarea, select, [contenteditable]:not([contenteditable='false'])) {
@@ -18,7 +20,7 @@ html[data-custom-cursor='true'] :is(input, textarea, select, [contenteditable]:n
 type Surface = 'paper' | 'dark' | 'stage'
 
 function detectSurface(target: Element | null): Surface {
-  if (document.documentElement.dataset.cinema === 'true') return 'dark'
+  if ((window as { __theatreCinema?: boolean }).__theatreCinema) return 'dark'
   if (!target) return 'paper'
   if (target.closest('.theatre-room, .panel-dark, .panel-night')) return 'dark'
   if (target.closest('[data-motiontrack-stage]')) return 'stage'
@@ -84,13 +86,11 @@ export function CustomCursor({ paused = false }: { paused?: boolean }) {
     let surface: Surface = 'paper'
     let onText = false
 
-    function syncNativeCursor(showCustom: boolean) {
-      if (showCustom && !onText) {
-        document.documentElement.dataset.customCursor = 'true'
-      } else {
-        delete document.documentElement.dataset.customCursor
-      }
-    }
+    // Keep the native cursor suppressed continuously while the custom cursor is enabled and
+    // unpaused. The OS automatically restores the arrow outside the browser viewport, whereas
+    // toggling this root attribute on transient pointerout/hover events causes both native-cursor
+    // flashes during fast sweeps and unnecessary full-document style recalculations.
+    document.documentElement.dataset.customCursor = 'true'
 
     function follow(time: number) {
       frame = 0
@@ -120,15 +120,9 @@ export function CustomCursor({ paused = false }: { paused?: boolean }) {
       }
 
       halo!.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`
-      if (!visible) {
-        visible = true
-        tip!.dataset.visible = onText ? 'false' : 'true'
-        halo!.dataset.visible = onText ? 'false' : 'true'
-        syncNativeCursor(true)
-      }
     }
 
-    function hide() {
+    function hide(restoreNative = false) {
       cancelAnimationFrame(frame)
       frame = 0
       previousTime = 0
@@ -140,7 +134,9 @@ export function CustomCursor({ paused = false }: { paused?: boolean }) {
         tip!.dataset.visible = 'false'
         halo!.dataset.visible = 'false'
       }
-      syncNativeCursor(false)
+      if (restoreNative) {
+        delete document.documentElement.dataset.customCursor
+      }
     }
 
     function spawnClickRing(clientX: number, clientY: number, currentSurface: Surface, interactive: boolean) {
@@ -179,8 +175,11 @@ export function CustomCursor({ paused = false }: { paused?: boolean }) {
 
     function point(event: PointerEvent) {
       if (event.pointerType === 'touch') {
-        hide()
+        hide(true)
         return
+      }
+      if (document.documentElement.dataset.customCursor !== 'true') {
+        document.documentElement.dataset.customCursor = 'true'
       }
       const target = event.target instanceof Element ? event.target : null
       const nextOnText = Boolean(target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
@@ -198,7 +197,6 @@ export function CustomCursor({ paused = false }: { paused?: boolean }) {
         onText = nextOnText
         tip!.dataset.visible = visible && !onText ? 'true' : 'false'
         halo!.dataset.visible = visible && !onText ? 'true' : 'false'
-        syncNativeCursor(visible)
       }
 
       if (nextSurface !== surface) {
@@ -220,18 +218,23 @@ export function CustomCursor({ paused = false }: { paused?: boolean }) {
       const halfWidth = pillWidth / 2 + 6
       const nextX = label ? Math.max(halfWidth, Math.min(width - halfWidth, event.clientX)) : event.clientX
       const nextY = label ? event.clientY + (event.clientY > height - 46 ? -26 : 26) : event.clientY
-      if (visible && targetX === nextX && targetY === nextY) return
+      if (!visible) {
+        visible = true
+        x = nextX
+        y = nextY
+        halo!.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`
+        tip!.dataset.visible = onText ? 'false' : 'true'
+        halo!.dataset.visible = onText ? 'false' : 'true'
+      } else if (targetX === nextX && targetY === nextY) {
+        return
+      }
       targetX = nextX
       targetY = nextY
-      if (!visible) {
-        x = targetX
-        y = targetY
-      }
       if (!frame) frame = requestAnimationFrame(follow)
     }
 
-    function leave(event: PointerEvent) {
-      if (!event.relatedTarget) hide()
+    function leaveDocument() {
+      hide(false)
     }
 
     function press(event: PointerEvent) {
@@ -264,26 +267,30 @@ export function CustomCursor({ paused = false }: { paused?: boolean }) {
       height = window.innerHeight
     }
 
+    function handleBlurOrHide() {
+      hide(false)
+    }
+
     window.addEventListener('pointerover', point, { passive: true })
     window.addEventListener('pointermove', point, { passive: true })
-    window.addEventListener('pointerout', leave, { passive: true })
+    document.documentElement.addEventListener('mouseleave', leaveDocument, { passive: true })
     window.addEventListener('pointerdown', press, { passive: true })
     window.addEventListener('pointerup', lift, { passive: true })
     window.addEventListener('pointercancel', release, { passive: true })
     window.addEventListener('resize', resize, { passive: true })
-    window.addEventListener('blur', hide)
-    document.addEventListener('visibilitychange', hide)
+    window.addEventListener('blur', handleBlurOrHide)
+    document.addEventListener('visibilitychange', handleBlurOrHide)
     return () => {
-      hide()
+      hide(true)
       window.removeEventListener('pointerover', point)
       window.removeEventListener('pointermove', point)
-      window.removeEventListener('pointerout', leave)
+      document.documentElement.removeEventListener('mouseleave', leaveDocument)
       window.removeEventListener('pointerdown', press)
       window.removeEventListener('pointerup', lift)
       window.removeEventListener('pointercancel', release)
       window.removeEventListener('resize', resize)
-      window.removeEventListener('blur', hide)
-      document.removeEventListener('visibilitychange', hide)
+      window.removeEventListener('blur', handleBlurOrHide)
+      document.removeEventListener('visibilitychange', handleBlurOrHide)
     }
   }, [enabled, paused])
 

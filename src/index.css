@@ -126,12 +126,13 @@
   }
 }
 
-/* Cinema house-lights mode (triggered smoothly in Light Mode when scrolling into #theatre)
-   and the Screening Notes ticket modal. Uses the exact same #0e0e0d film charcoal as Dark Mode
-   so entering The Theatre has zero abrupt edge, box seam, or mismatched dark shade. */
-html[data-cinema='true'],
-.site-dialog--ticket {
-  color-scheme: dark;
+/* Cinema screening room tokens — scoped permanently to .theatre-room and .site-dialog--ticket
+   so scrolling into #theatre NEVER recalculates the entire <html> document tree.
+   In Light Mode only, [data-cinema-ink='true'] flips ink on just <header>, #projects, and #about
+   at the midpoint of the GPU-composited .cinema-curtain fade; Dark Mode touches ZERO DOM tokens. */
+.theatre-room,
+.site-dialog--ticket,
+:root:not(.dark) [data-cinema-ink='true'] {
   --page-paper: #0e0e0d;
   --paper: #0e0e0d;
   --elevated: #161513;
@@ -156,19 +157,8 @@ html[data-cinema='true'],
   --btn-primary-bottom: #f1ede6;
   --btn-primary-fg: #0e0e0d;
 }
-/* Dark Mode house-lights dim: lowers the normal #0e0e0d film charcoal smoothly down into
-   velvet screening-room blackout (#060605) so Dark Mode gets the same effortless atmospheric
-   transition into The Theatre as Light Mode — with zero abrupt box edge. */
-html.dark[data-cinema='true'] {
-  --page-paper: #060605;
-  --paper: #060605;
-  --elevated: #0f0e0d;
-  --glass-bg: rgb(15 14 13 / 0.94);
-  --nav-bg: rgb(6 6 5 / 0);
-  --nav-bg-scrolled: rgb(6 6 5 / 0.9);
-  --sheet-bg: rgb(15 14 13 / 0.97);
-}
 .site-dialog--ticket {
+  color-scheme: dark;
   color: var(--ink);
 }
 
@@ -220,11 +210,6 @@ html.dark[data-cinema='true'] {
     text-rendering: optimizeLegibility;
     /* Instrument Serif ships one weight: never fake a bold. */
     font-synthesis-weight: none;
-    /* Smooth house-lights dim when entering/leaving #theatre (disabled during instant theme switch). */
-    transition: background-color 680ms var(--ease-out-expo), color 520ms var(--ease-out-expo);
-  }
-  .page-shell {
-    transition: background-color 680ms var(--ease-out-expo), color 520ms var(--ease-out-expo);
   }
 
   /* JetBrains Mono ships programming ligatures; "//" and "->" must stay literal. */
@@ -415,6 +400,7 @@ html[data-scroll-locked] {
   .nav-bar {
     background: var(--nav-bg);
     box-shadow: 0 1px 0 transparent;
+    transform: translateZ(0);
     transition: background-color 280ms var(--ease-out-expo), box-shadow 280ms var(--ease-out-expo);
   }
   [data-scrolled='true'] > .nav-bar {
@@ -720,34 +706,53 @@ html[data-scroll-locked] {
      light stays on screen however far down the wall you are. That needs the room to clip rather
      than hide its overflow (clip makes no scroll container, so sticky still tracks the page), and
      it stops the beam spilling out of the bottom of the room into the next section. */
-  /* The room itself is transparent; the projector lamp lives on an unclipped fixed viewport
-     layer behind all page content (inside .page-shell's isolated stacking context) so it can
-     NEVER be guillotined at a hard horizontal top/bottom edge in Light or Dark Mode. */
+  /* The room itself is transparent; house-lights dimming (.cinema-curtain) and the overhead
+     projector lamp (.theatre-sky) live on GPU-composited fixed layers (z -2 / -1 inside
+     .page-shell's isolated stacking context) driven by opacity alone — zero root repaint,
+     zero mask-image/conic-gradient raster stalls, and zero horizontal box cut in either mode. */
   .theatre-room {
     position: relative;
     background-color: transparent;
+    color: var(--ink);
+  }
+  .cinema-curtain {
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background-color: #0e0e0d;
+    opacity: 0;
+    visibility: hidden;
+    contain: strict;
+    transform: translateZ(0);
+    will-change: opacity;
+  }
+  .dark .cinema-curtain {
+    background-color: #060605;
   }
   .theatre-sky {
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
+    contain: strict;
+    transform: translateZ(0);
   }
   .theatre-sky__veil {
     position: absolute;
     inset: 0;
+    opacity: 0;
+    visibility: hidden;
     pointer-events: none;
+    transform: translateZ(0);
     will-change: opacity;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    html:not([data-cinema='true']) .theatre-sky__veil {
-      opacity: 0;
-    }
   }
   .theatre-light {
     position: absolute;
     inset: 0;
     pointer-events: none;
+    contain: strict;
+    transform: translateZ(0);
   }
   .theatre-light::before,
   .theatre-light::after {
@@ -755,28 +760,23 @@ html[data-scroll-locked] {
     position: absolute;
     inset: 0;
   }
-  /* Softly feathered top and bottom across the entire viewport so the overhead beam blooms
-     organically inside the dimmed canvas with zero visible horizontal cut or box seam. */
+  /* Pure mask-free radial washes that naturally decay to transparent before every viewport edge:
+     GPU-cheap on 2x Retina displays with zero horizontal cut or box seam. */
   .theatre-light::before {
     background: radial-gradient(
-      68% 54% at 50% 22%,
+      64% 48% at 50% 24%,
       rgb(var(--theatre-mood, 212 163 89) / 0.16) 0%,
-      rgb(var(--theatre-mood, 212 163 89) / 0.05) 48%,
-      transparent 100%
+      rgb(var(--theatre-mood, 212 163 89) / 0.05) 46%,
+      transparent 84%
     );
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 62%, transparent 98%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 62%, transparent 98%);
   }
   .theatre-light::after {
-    background: conic-gradient(
-      from 180deg at 50% 0%,
-      rgb(var(--theatre-mood, 212 163 89) / 0.075) 0deg,
-      transparent 24deg,
-      transparent 336deg,
-      rgb(var(--theatre-mood, 212 163 89) / 0.075) 360deg
+    background: radial-gradient(
+      28% 58% at 50% 0%,
+      rgb(var(--theatre-mood, 212 163 89) / 0.11) 0%,
+      rgb(var(--theatre-mood, 212 163 89) / 0.03) 50%,
+      transparent 82%
     );
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.85) 22%, rgb(0 0 0 / 0.4) 54%, transparent 86%);
-    mask-image: linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.85) 22%, rgb(0 0 0 / 0.4) 54%, transparent 86%);
   }
 
   /* Control bar: hairline rules, small mono tabs. The underline under the current tab is a shared

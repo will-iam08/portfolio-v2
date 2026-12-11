@@ -68,6 +68,10 @@ export type Film = {
   format?: string
   moodRgb?: string
   poster: string
+  famousQuote?: {
+    line: string
+    speaker: string
+  }
   pullQuote: string
   thoughts: string
   tags: string[]

@@ -237,8 +237,12 @@ export const films: Film[] = [
     moodRgb: '124 142 154',
     poster: `${import.meta.env.BASE_URL}movies/se7en.jpg`,
     tags: ['Neo-Noir', 'Thriller', 'Ending'],
-    pullQuote: 'Made me wonder what the killer was really pursuing — finding fun in killing, or trying to warn us.',
-    thoughts: 'Se7en is just wonderful from start to finish. The performances from Brad Pitt, Morgan Freeman, and Kevin Spacey are unforgettable, and the plot twist at the end — the completion of the sins — genuinely shocked me. It leaves you thinking long after the credits about what John Doe was really pursuing: was he just taking pleasure in killing people, or trying to warn us?',
+    famousQuote: {
+      line: 'Ernest Hemingway once wrote, “The world is a fine place and worth fighting for.” I agree with the second part.',
+      speaker: 'Detective William Somerset',
+    },
+    pullQuote: 'A bleak, unforgettable ending that leaves you questioning what John Doe was truly chasing.',
+    thoughts: 'Se7en holds you from the first frame to the last. Brad Pitt, Morgan Freeman, and Kevin Spacey are operating on another level, and the ending—the quiet, devastating completion of the sins—genuinely caught me off guard.\n\nWhat keeps it sitting at number one for me is the question that lingers long after the credits roll: what was John Doe actually pursuing? Was he simply taking pleasure in the cruelty, or trying, in his own twisted way, to force a numb world to pay attention?',
   },
   {
     id: 'la-la-land',
@@ -253,8 +257,12 @@ export const films: Film[] = [
     moodRgb: '158 124 192',
     poster: `${import.meta.env.BASE_URL}movies/la-la-land.jpg`,
     tags: ['Musical', 'Cinematography', 'Romance'],
-    pullQuote: 'No words — it just gave me a deeper understanding of love.',
-    thoughts: 'Honestly, no words. La La Land gave me a deeper understanding of love and what people give up to chase what they care about. The cinematography, the color palette, the performances, and the story all lock together effortlessly.',
+    famousQuote: {
+      line: 'Here’s to the fools who dream, crazy as they may seem.',
+      speaker: 'Mia Dolan',
+    },
+    pullQuote: 'No words—it quietly reshaped how I understand love and ambition.',
+    thoughts: 'Honestly, almost no words. La La Land gave me a deeper understanding of love—not just the spark of finding someone, but the quiet courage of supporting what they care about even when it pulls you in different directions.\n\nThe cinematography, the saturated color palette, the score, and the performances lock together so effortlessly that every frame feels like a memory you’ve somehow lived before.',
   },
   {
     id: 'the-usual-suspects',
@@ -269,8 +277,12 @@ export const films: Film[] = [
     moodRgb: '150 160 174',
     poster: `${import.meta.env.BASE_URL}movies/the-usual-suspects.jpg`,
     tags: ['Crime', 'Mystery', 'Twist'],
-    pullQuote: 'Another unforgettable Kevin Spacey performance — watch all the way to the end.',
-    thoughts: 'Another incredible performance from Kevin Spacey. Everything builds so quietly that the final twist hits like a truck — one of those movies you simply have to watch all the way to the very last frame.',
+    famousQuote: {
+      line: 'The greatest trick the Devil ever pulled was convincing the world he didn’t exist.',
+      speaker: 'Roger “Verbal” Kint',
+    },
+    pullQuote: 'Another masterclass from Kevin Spacey—one of those films you have to see through to the very last frame.',
+    thoughts: 'Another extraordinary performance from Kevin Spacey. What makes The Usual Suspects so memorable is how patiently it lets you think you have the story figured out—until the final reveal rewrites every scene you just watched.\n\nIt’s the definition of a slow burn that pays off in full: stay with it all the way to the very last frame.',
   },
   {
     id: 'the-prestige',
@@ -285,8 +297,12 @@ export const films: Film[] = [
     moodRgb: '204 152 94',
     poster: `${import.meta.env.BASE_URL}movies/the-prestige.jpg`,
     tags: ['Mystery', 'Sci-Fi', 'Nonlinear'],
-    pullQuote: 'The way Nolan places the pieces reminds me of Memento — he always leaves mystery for the viewer.',
-    thoughts: "Another brilliant plot twist anchored by two world-class lead performances and Christopher Nolan at his sharpest. The way the story's pieces are arranged reminds me of Nolan's Memento — every rewatch reveals another clue, yet he always leaves a layer of mystery for the viewer.",
+    famousQuote: {
+      line: 'Now you’re looking for the secret. But you won’t find it, because of course you’re not really looking.',
+      speaker: 'John Cutter',
+    },
+    pullQuote: 'Structured like Nolan’s Memento—every rewatch uncovers a new clue, yet he always leaves mystery behind.',
+    thoughts: 'Another brilliant plot twist anchored by two world-class lead performances and Christopher Nolan at his sharpest. Watching Hugh Jackman and Christian Bale push obsession to its breaking point never gets old.\n\nThe way Nolan fractures and places the pieces of the story reminds me of Memento—every clue is laid right in front of you, yet he always leaves enough mystery in the margins to keep pulling you back.',
   },
   {
     id: 'project-hail-mary',
@@ -301,8 +317,12 @@ export const films: Film[] = [
     moodRgb: '108 158 208',
     poster: `${import.meta.env.BASE_URL}movies/project-hail-mary.jpg`,
     tags: ['Sci-Fi', 'Cinematography', 'Friendship'],
-    pullQuote: 'He did his job as a scientist to save humanity, then turned back for his genuine friend — leaving behind an Earth he no longer owed anything to.',
-    thoughts: 'My favorite release of this year — not quite my Lifetime Top 3, but easily my 2026 standout. What makes it unforgettable is the beautiful cinematography and the genuinely heartfelt bond between Rocky and Ryan Gosling’s character.\n\nEven after people physically gave up on him and forced him onto the mission, he stayed determined to do his job as a scientist serving humanity. Once that duty was done, he went back to save his genuine friend and chose to leave behind an Earth he no longer owed anything to.',
+    famousQuote: {
+      line: 'Grace Rocky save stars.',
+      speaker: 'Rocky',
+    },
+    pullQuote: 'He did his job as a scientist to save humanity, then turned back for his genuine friend—leaving behind an Earth he no longer owed anything to.',
+    thoughts: 'My standout film of 2026—not quite my Lifetime Top 3, but easily my favorite release of the year. What makes it unforgettable is the sweeping cinematography and the genuinely heartfelt bond between Rocky and Ryan Gosling’s Ryland Grace.\n\nEven after the people back home gave up on him and forced him onto a one-way mission, he stayed true to who he was: a scientist determined to save humanity. Once that duty was fulfilled, he turned back to save a real friend—choosing to leave behind an Earth he no longer owed anything to.',
   },
 ]
 

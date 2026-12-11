@@ -129,9 +129,10 @@ function Facts({ film, runtime }: { film: Film; runtime: string }) {
  * the copy and settles back on its own. A refused write (the page resolves `false`) never shows
  * the check. Being inside the keyed film body, it starts fresh with every film.
  */
-function CopyQuoteButton({ film, quote, onCopy }: {
+function CopyQuoteButton({ film, quote, speaker, onCopy }: {
   film: Film
   quote: string
+  speaker?: string
   onCopy: (text: string, label: string) => CopyResult
 }) {
   const [copied, setCopied] = useState(false)
@@ -140,7 +141,8 @@ function CopyQuoteButton({ film, quote, onCopy }: {
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   async function copy() {
-    const result = await onCopy(`“${quote}” — William Li on ${film.title} (${film.year})`, 'Copied screening quote')
+    const attribution = speaker ? `${speaker}, ${film.title} (${film.year})` : `William Li on ${film.title} (${film.year})`
+    const result = await onCopy(`“${quote}” — ${attribution}`, 'Copied film quote')
     if (result === false) return
     setCopied(true)
     window.clearTimeout(timer.current)
@@ -190,7 +192,8 @@ export function FilmModal({ film, films, closing = false, onClose, onSelectFilm,
   const next = films[(index + 1) % films.length]
   const canFlip = films.length > 1
   const reel = String(index + 1).padStart(2, '0')
-  const quote = stripQuotes(film.pullQuote)
+  const quote = stripQuotes(film.famousQuote?.line ?? film.pullQuote)
+  const quoteSpeaker = film.famousQuote?.speaker
   const notes = paragraphs(film.thoughts)
   const runtime = asDuration(film.runtime)
 
@@ -305,18 +308,28 @@ export function FilmModal({ film, films, closing = false, onClose, onSelectFilm,
             </div>
 
             <div className="col-span-2 min-w-0 md:col-span-1 md:col-start-2">
-              <blockquote className="font-serif text-[clamp(1.625rem,1.15rem+1.5vw,2.375rem)] leading-[1.16] tracking-[-0.01em] text-ink italic md:mt-2">
-                <span aria-hidden="true" className="text-brass">“</span>
-                {quote}
-                <span aria-hidden="true" className="text-brass">”</span>
-              </blockquote>
+              <figure className="m-0">
+                <blockquote className="font-serif text-[clamp(1.625rem,1.15rem+1.5vw,2.375rem)] leading-[1.16] tracking-[-0.01em] text-ink italic md:mt-2">
+                  <span aria-hidden="true" className="text-brass">“</span>
+                  {quote}
+                  <span aria-hidden="true" className="text-brass">”</span>
+                </blockquote>
+                {quoteSpeaker && (
+                  <figcaption className="mt-3 font-mono text-[11px] tracking-[0.14em] text-brass/90 uppercase">
+                    — {quoteSpeaker}
+                  </figcaption>
+                )}
+              </figure>
 
-              {onCopyQuote && <CopyQuoteButton film={film} quote={quote} onCopy={onCopyQuote} />}
+              {onCopyQuote && <CopyQuoteButton film={film} quote={quote} speaker={quoteSpeaker} onCopy={onCopyQuote} />}
 
-              <div className="mt-8 max-w-[60ch] space-y-4 text-pretty text-[15.5px] leading-[1.78] text-ink/85">
-                {notes.map(paragraph => (
-                  <p key={paragraph}>{paragraph}</p>
-                ))}
+              <div className="mt-8 border-t border-hairline/70 pt-6">
+                <p className="font-mono text-[10.5px] tracking-[0.18em] text-brass uppercase">My notes</p>
+                <div className="mt-3.5 max-w-[60ch] space-y-4 text-pretty text-[15.5px] leading-[1.78] text-ink/85">
+                  {notes.map(paragraph => (
+                    <p key={paragraph}>{paragraph}</p>
+                  ))}
+                </div>
               </div>
 
               {film.tags.length > 0 && (

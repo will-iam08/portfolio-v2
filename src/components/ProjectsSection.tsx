@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useInView } from 'motion/react'
 import { ArrowRight, ArrowUp } from 'lucide-react'
+import { OwnershipNote } from '@/components/OwnershipNote'
 import { ProjectVideoPreview } from '@/components/ProjectVideoPreview'
 import type { Project } from '@/types/portfolio'
 
@@ -60,6 +61,7 @@ function ProjectSpread({
   onJumpTo3D?: () => void
 }) {
   const { name, descriptor } = splitTitle(project.title)
+  const plateColumn = mirrored ? 'lg:col-span-7 lg:col-start-6' : 'lg:col-span-7 lg:col-start-1'
   const plateRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [hovered, setHovered] = useState(false)
@@ -113,9 +115,9 @@ function ProjectSpread({
         <span className="ml-auto font-mono text-[12px] tabular-nums text-muted">{project.period}</span>
       </header>
 
-      <div className="mt-8 grid gap-x-12 gap-y-9 lg:mt-10 lg:grid-cols-12">
+      <div className="mt-8 grid gap-x-12 gap-y-7 lg:mt-10 lg:grid-cols-12 lg:grid-rows-[auto_1fr]">
         {project.media && (
-          <figure className={`m-0 min-w-0 lg:col-span-7 ${mirrored ? 'lg:col-start-6 lg:row-start-1' : ''}`}>
+          <figure className={`m-0 min-w-0 lg:row-start-1 ${plateColumn}`}>
             {/* The plate is a mouse and touch target only: the button beside it is the keyboard route. */}
             <div ref={plateRef} className="plate cursor-pointer" onClick={open}>
               <ProjectVideoPreview media={project.media} variant="card" active={playing} />
@@ -126,47 +128,36 @@ function ProjectSpread({
           </figure>
         )}
 
-        <div
-          className={`flex min-w-0 flex-col ${
-            project.media ? 'lg:col-span-5' : 'lg:col-span-12'
-          } ${mirrored ? 'lg:col-start-1 lg:row-start-1' : ''}`}
-        >
-          <h3
-            id={`${project.id}-title`}
-            className="text-balance font-serif text-feature tracking-[-0.025em] text-ink"
-          >
-            {name}
-          </h3>
-          {descriptor && (
-            <p className="mt-3 font-serif text-[clamp(1.25rem,1.05rem+0.7vw,1.625rem)] leading-tight text-muted italic">
-              {descriptor}
-            </p>
-          )}
-          <p className="mt-6 max-w-[40ch] text-pretty text-[15.5px] leading-[1.7] text-muted">{project.tagline}</p>
+        <div className={`contents min-w-0 lg:block lg:row-start-1 ${
+          project.media ? 'lg:col-span-5 lg:row-span-2' : 'lg:col-span-12'
+        } ${mirrored ? 'lg:col-start-1' : ''}`}>
+          <div>
+            <h3
+              id={`${project.id}-title`}
+              className="text-balance font-serif text-feature tracking-[-0.025em] text-ink"
+            >
+              {name}
+            </h3>
+            {descriptor && (
+              <p className="mt-3 font-serif text-[clamp(1.25rem,1.05rem+0.7vw,1.625rem)] leading-tight text-muted italic">
+                {descriptor}
+              </p>
+            )}
+            <p className="mt-5 max-w-[44ch] text-pretty text-[15.5px] leading-[1.7] text-muted">{project.tagline}</p>
+            {project.myOwnership && (
+              <div className="mt-6">
+                <OwnershipNote ownership={project.myOwnership} preview={project.summary} />
+              </div>
+            )}
+          </div>
 
-          {project.metrics.length > 0 && (
-            <dl className="mt-9 grid grid-cols-2 border-y border-hairline">
-              {project.metrics.slice(0, 2).map((metric, index) => (
-                <div
-                  key={metric.label}
-                  className={`flex min-w-0 flex-col-reverse justify-end gap-2 py-5 ${index === 0 ? 'pr-5' : 'border-l border-hairline pl-5'}`}
-                >
-                  <dt className="text-[12.5px] leading-snug text-muted">{metric.label}</dt>
-                  <dd className="break-words font-serif text-[clamp(1.875rem,1.4rem+1.3vw,2.5rem)] leading-none tracking-[-0.02em] text-ink">
-                    {metric.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-
-          <p className="mt-6 max-w-[44ch] font-mono text-[12px] leading-[1.9] text-muted">
+          <p className="order-last max-w-[44ch] font-mono text-[12px] leading-[1.9] text-muted lg:mt-6">
             <span className="sr-only">Stack: </span>
             {shownStack.join(', ')}
             {extra > 0 && `, +${extra} more`}
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-x-8 gap-y-4 self-start">
+          <div className="order-last flex flex-wrap items-center gap-x-8 gap-y-4 self-start lg:mt-8">
             <button
               ref={buttonRef}
               type="button"
@@ -205,6 +196,23 @@ function ProjectSpread({
             )}
           </div>
         </div>
+
+        {/* The numbers sit beneath the plate on a spread, after the ownership note on a phone. */}
+        {project.metrics.length > 0 && (
+          <dl className={`grid grid-cols-2 self-start border-y border-hairline lg:row-start-2 ${project.media ? plateColumn : 'lg:col-span-12'}`}>
+            {project.metrics.slice(0, 2).map((metric, index) => (
+              <div
+                key={metric.label}
+                className={`flex min-w-0 flex-col-reverse justify-end gap-2 py-5 ${index === 0 ? 'pr-5' : 'border-l border-hairline pl-5'}`}
+              >
+                <dt className="text-[12.5px] leading-snug text-muted">{metric.label}</dt>
+                <dd className="break-words font-serif text-[clamp(1.875rem,1.4rem+1.3vw,2.5rem)] leading-none tracking-[-0.02em] text-ink">
+                  {metric.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
     </article>
   )

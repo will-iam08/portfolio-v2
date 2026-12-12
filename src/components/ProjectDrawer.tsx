@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { AnimatePresence, motion, type Variants } from 'motion/react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Rotate3d, X } from 'lucide-react'
+import { OwnershipNote } from '@/components/OwnershipNote'
 import { ProjectVideoPreview } from '@/components/ProjectVideoPreview'
 import type { Project, SoundCue } from '@/types/portfolio'
 
@@ -169,8 +170,15 @@ export function ProjectDrawer({ project, projects, closing = false, onClose, onS
               </motion.dl>
 
               <motion.p variants={rise} className="mt-8 max-w-[62ch] text-pretty text-base leading-[1.75] text-ink">
-                {project.summary}
+                {project.myOwnership ? project.tagline : project.summary}
               </motion.p>
+
+              {project.myOwnership && (
+                <motion.section variants={rise} className="mt-10" aria-labelledby="project-ownership-title">
+                  <h3 id="project-ownership-title" className={`${subhead} mb-5`}>What I built</h3>
+                  <OwnershipNote ownership={project.myOwnership} />
+                </motion.section>
+              )}
 
               {project.metrics.length > 0 && (
                 <motion.section variants={rise} className="mt-12" aria-labelledby="project-metrics-title">

@@ -24,6 +24,12 @@ export type ProjectMedia = {
   caption: string
 }
 
+export type Ownership = {
+  label: string
+  summary: string
+  deliverables: string[]
+}
+
 export type Project = {
   id: string
   index: string
@@ -32,6 +38,7 @@ export type Project = {
   shortTitle: string
   tagline: string
   summary: string
+  myOwnership?: Ownership
   role: string
   period: string
   highlights: string[]
@@ -51,6 +58,7 @@ export type ExperienceItem = {
   location: string
   metric?: string
   summary: string
+  myOwnership?: Ownership
   highlights: string[]
   stack: string[]
   links?: ProjectLink[]
@@ -128,10 +136,25 @@ export type Profile = {
   stats: StatItem[]
 }
 
+export type JourneyChapter = {
+  id: string
+  index: string
+  period: string
+  place: string
+  institution: string
+  headline: string
+  story: string
+  takeaway: string
+  highlights: string[]
+}
+
 export type HobbyActivity = {
   id: string
   label: string
+  teaser: string
   note: string
+  story: string
+  meta: string
 }
 
 export type ShowcaseBeat = {

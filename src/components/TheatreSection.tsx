@@ -635,7 +635,7 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
   // Single IntersectionObserver-gated GPU scroll driver:
   // Drives both the house-lights curtain (.cinema-curtain) and overhead projector (.theatre-sky__veil)
   // via compositor-only opacity with zero Framer Motion useScroll overhead and zero <html> root style
-  // invalidation. In Dark Mode, zero DOM attributes or CSS variables change during scroll.
+  // invalidation. Dark mode never needs to switch ink as the curtain moves.
   useEffect(() => {
     const section = sectionRef.current
     const curtain = curtainRef.current
@@ -643,11 +643,17 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
     if (!section || !curtain || !veil) return
 
     const motionPref = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const header = document.querySelector<HTMLElement>('.page-shell > header')
+    const about = document.getElementById('about')
+    const contactShell = document.getElementById('contact-shell')
+    const contact = document.getElementById('contact')
+    let dark = document.documentElement.classList.contains('dark')
     let raf = 0
     let near = false
     let headerInk = false
-    let projectsInk = false
+    let theatreInk = false
     let aboutInk = false
+    let contactInk = false
     let lastAtmosphere = -1
     let lastNearTop = false
     let lastNearBottom = false
@@ -659,22 +665,26 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
     }
 
     function applyInk(active: boolean, nearTop: boolean, nearBottom: boolean) {
-      const dark = document.documentElement.classList.contains('dark')
       const wantHeader = active && !dark
-      const wantProjects = wantHeader && nearTop
-      const wantAbout = wantHeader && nearBottom
+      const wantAbout = wantHeader && nearTop
+      const wantContact = wantHeader && nearBottom
       ;(window as { __theatreCinema?: boolean }).__theatreCinema = active
       if (wantHeader !== headerInk) {
         headerInk = wantHeader
-        setFlag(document.querySelector<HTMLElement>('header'), wantHeader)
+        setFlag(header, wantHeader)
       }
-      if (wantProjects !== projectsInk) {
-        projectsInk = wantProjects
-        setFlag(document.getElementById('projects'), wantProjects)
+      if (wantHeader !== theatreInk) {
+        theatreInk = wantHeader
+        setFlag(section, wantHeader)
       }
       if (wantAbout !== aboutInk) {
         aboutInk = wantAbout
-        setFlag(document.getElementById('about'), wantAbout)
+        setFlag(about, wantAbout)
+      }
+      if (wantContact !== contactInk) {
+        contactInk = wantContact
+        setFlag(contactShell, wantContact)
+        setFlag(contact, wantContact)
       }
     }
 
@@ -686,8 +696,9 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
       if (motionPref.matches) {
         atmosphere = rect.top < vh * 0.54 && rect.bottom > vh * 0.36 ? 1 : 0
       } else {
-        const enter = smoothstep((vh * 0.9 - rect.top) / (vh * 0.6))
-        const exit = smoothstep((vh * 0.92 - rect.bottom) / (vh * 0.6))
+        // Crisp 28% viewport fade avoids lingering mid-grey mush while preserving the smooth house-lights transition.
+        const enter = smoothstep((vh * 0.72 - rect.top) / (vh * 0.28))
+        const exit = smoothstep((vh * 0.44 - rect.bottom) / (vh * 0.28))
         atmosphere = enter * (1 - exit)
       }
 
@@ -704,7 +715,7 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
 
       lastNearTop = rect.top > -vh * 0.35
       lastNearBottom = rect.bottom < vh * 1.35
-      applyInk(quantized >= 0.48, lastNearTop, lastNearBottom)
+      applyInk(quantized >= 0.5, lastNearTop, lastNearBottom)
     }
 
     function schedule() {
@@ -719,8 +730,13 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
       { rootMargin: '110% 0px 110% 0px' },
     )
     const themeObserver = new MutationObserver(() => {
-      applyInk(lastAtmosphere >= 0.48, lastNearTop, lastNearBottom)
+      dark = document.documentElement.classList.contains('dark')
+      applyInk(lastAtmosphere >= 0.5, lastNearTop, lastNearBottom)
     })
+    // Opening a story or filtering films moves the room's edges even without a scroll.
+    const resize = new ResizeObserver(schedule)
+    if (about) resize.observe(about)
+    resize.observe(section)
 
     observer.observe(section)
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
@@ -733,13 +749,11 @@ export function TheatreSection({ films, onSelectFilm, onSound }: TheatreSectionP
       cancelAnimationFrame(raf)
       observer.disconnect()
       themeObserver.disconnect()
+      resize.disconnect()
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
       motionPref.removeEventListener('change', schedule)
-      ;(window as { __theatreCinema?: boolean }).__theatreCinema = false
-      setFlag(document.querySelector<HTMLElement>('header'), false)
-      setFlag(document.getElementById('projects'), false)
-      setFlag(document.getElementById('about'), false)
+      applyInk(false, false, false)
     }
   }, [])
 

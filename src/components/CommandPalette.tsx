@@ -24,8 +24,8 @@ const sections = [
   { id: 'intro', title: 'Intro', detail: 'Overview', keywords: 'manifesto home top' },
   { id: 'showcase', title: 'MotionTrack', detail: '3D Showcase', keywords: 'showcase 3D wearable hardware esp32', shortcut: '1' },
   { id: 'projects', title: 'Projects', detail: 'Case Studies', keywords: 'work internship notebook motiontrack software', shortcut: '2' },
-  { id: 'theatre', title: 'The Theatre', detail: 'Films', keywords: 'theater cinema movies se7en la la land prestige usual suspects hail mary', shortcut: '3' },
-  { id: 'about', title: 'About', detail: 'Experience & Stack', keywords: 'experience electrium awards skills hobbies education', shortcut: '4' },
+  { id: 'about', title: 'About', detail: 'Experience & Life', keywords: 'journey snowboarding tennis dorm waterloo riverside experience electrium awards skills hobbies education leadership teaching honors technical stack gym hiking off the clock path here', shortcut: '3' },
+  { id: 'theatre', title: 'The Theatre', detail: 'Films', keywords: 'theater cinema movies se7en la la land prestige usual suspects hail mary', shortcut: '4' },
   { id: 'contact', title: 'Contact', detail: 'Get in Touch', keywords: 'email waterloo gmail github linkedin resume', shortcut: '5' },
 ]
 

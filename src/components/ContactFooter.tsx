@@ -452,12 +452,12 @@ function QuickNote({ onCopyText }: { onCopyText?: (text: string, message: string
 
 export function ContactFooter({ shortcut, copiedEmail, onCopyEmail, onCopyText }: ContactFooterProps) {
   return (
-    <div className="bg-paper pt-4 sm:pt-6">
+    <div id="contact-shell" className="pt-4 sm:pt-6">
       <footer
         id="contact"
         tabIndex={-1}
         aria-labelledby="contact-title"
-        className="relative rounded-t-[2rem] border-t border-hairline bg-footer-bg text-ink transition-colors duration-500 [--hairline:color-mix(in_srgb,var(--ink)_15%,transparent)] sm:rounded-t-[2.75rem]"
+        className="contact-sheet relative rounded-t-[2rem] border-t border-hairline text-ink [--hairline:color-mix(in_srgb,var(--ink)_15%,transparent)] sm:rounded-t-[2.75rem]"
       >
         <div className="mx-auto max-w-[84rem] px-5 pt-20 pb-10 sm:px-8 lg:px-12 lg:pt-28 lg:pb-12">
           {/* Swiss editorial double-rule opening into the closing colophon sheet */}

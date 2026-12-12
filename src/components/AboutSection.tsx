@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowRight, ArrowUp, ArrowUpRight, X } from 'lucide-react'
-import { awards, experience, hobbies, profile } from '@/data/portfolio'
-import type { Project, SoundCue } from '@/types/portfolio'
+import { OwnershipNote } from '@/components/OwnershipNote'
+import { awards, experience, hobbies, journeyChapters, profile } from '@/data/portfolio'
+import type { HobbyActivity, Project, SoundCue } from '@/types/portfolio'
 
 type AboutSectionProps = {
   /** The projects the stack is cross-referenced against. */
@@ -16,9 +17,14 @@ type AboutSectionProps = {
 }
 
 const EASE = [0.22, 1, 0.36, 1] as const
+const INDICATOR = { type: 'spring', stiffness: 520, damping: 44, mass: 0.8 } as const
 
 /** The order the strip is meant to read in, whatever order the data lists them. */
-const HOBBY_ORDER = ['tennis', 'gym', 'hiking']
+const HOBBY_ORDER = ['snowboarding', 'tennis', 'gym', 'hiking']
+const hobbyList = [...hobbies].sort((a, b) => {
+  const rank = (id: string) => (HOBBY_ORDER.includes(id) ? HOBBY_ORDER.indexOf(id) : HOBBY_ORDER.length)
+  return rank(a.id) - rank(b.id)
+})
 
 /* ---------------------------------------------------------------------------
    The proof behind each skill
@@ -213,7 +219,7 @@ function ProofCard({ proof, pattern, onOpenProject, onViewExperience }: {
       ) : (
         <button
           type="button"
-          data-cursor="OPEN"
+          data-cursor="VIEW"
           onClick={() => onViewExperience(source.id)}
           className="link-rule group/view mt-5 inline-flex items-center gap-1.5 text-[14.5px] font-medium text-ink"
         >
@@ -272,6 +278,220 @@ function Group({ id, label, children }: { id: string; label: string; children: R
   )
 }
 
+function Journey({ onSound }: Pick<AboutSectionProps, 'onSound'>) {
+  const [current, setCurrent] = useState(0)
+  const measure = useMeasuredHeight()
+  const reduced = useReducedMotion()
+  const chapter = journeyChapters[current]
+  const count = journeyChapters.length
+
+  function choose(next: number) {
+    if (next === current) return
+    onSound?.('tick')
+    setCurrent(next)
+  }
+
+  function handleKeys(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    let next: number
+    switch (event.key) {
+      case 'ArrowLeft': next = (current + count - 1) % count; break
+      case 'ArrowRight': next = (current + 1) % count; break
+      case 'Home': next = 0; break
+      case 'End': next = count - 1; break
+      default: return
+    }
+    event.preventDefault()
+    choose(next)
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
+  }
+
+  return (
+    <div className="border border-hairline">
+      <div
+        role="tablist"
+        aria-labelledby="about-journey"
+        onKeyDown={handleKeys}
+        className="grid grid-cols-[0.8fr_1.1fr_1.1fr] border-b border-hairline sm:grid-cols-3"
+      >
+        {journeyChapters.map((item, index) => (
+          <button
+            key={item.id}
+            id={`journey-tab-${item.id}`}
+            type="button"
+            role="tab"
+            aria-selected={index === current}
+            aria-controls="journey-panel"
+            tabIndex={index === current ? 0 : -1}
+            data-cursor="VIEW"
+            onClick={() => choose(index)}
+            className="group relative flex min-w-0 flex-col items-center gap-x-2 gap-y-1 px-1.5 py-3 text-[12px] leading-snug font-medium text-muted transition-colors hover:text-ink focus-visible:z-10 aria-selected:text-ink sm:flex-row sm:justify-center sm:px-3 sm:py-4 sm:text-[13.5px]"
+          >
+            <span className="font-mono text-[11px] tabular-nums group-aria-selected:text-accent-fg">
+              {item.index}<span className="hidden sm:inline"> ·</span>
+            </span>
+            <span className="text-balance">{item.place}</span>
+            {index === current && (
+              <motion.span
+                layoutId="journey-tab"
+                transition={INDICATOR}
+                aria-hidden="true"
+                className="absolute inset-x-0 -bottom-px h-[2px] bg-accent"
+              />
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div
+        id="journey-panel"
+        role="tabpanel"
+        aria-labelledby={`journey-tab-${chapter.id}`}
+        tabIndex={0}
+        className="px-4 pt-4 focus-visible:outline-offset-[-3px] sm:px-8 sm:pt-5"
+      >
+        <div className="flex items-center justify-between gap-4">
+          <p aria-live="polite" aria-atomic="true" className="text-pretty font-mono text-[11.5px] tabular-nums text-muted">
+            <span className="sr-only">{chapter.place}, </span>{chapter.period}
+          </p>
+          <button
+            type="button"
+            data-cursor="VIEW"
+            onClick={() => choose((current + 1) % count)}
+            className="group inline-flex min-h-11 shrink-0 items-center gap-2 text-[13px] font-medium text-ink transition-colors hover:text-accent-fg"
+          >
+            Next chapter
+            <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" className="transition-transform duration-300 group-hover:translate-x-1" />
+          </button>
+        </div>
+        <motion.div
+          initial={false}
+          animate={{ height: measure.height || 'auto' }}
+          transition={{ duration: reduced ? 0 : 0.38, ease: EASE }}
+          className="overflow-hidden"
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={chapter.id}
+              ref={measure.ref}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: reduced ? 0 : 0.28, ease: EASE } }}
+              exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.12 } }}
+              className="relative pt-3 pb-6 sm:pt-4 sm:pb-8"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-2 right-0 font-serif text-[clamp(5rem,10vw,8rem)] leading-[0.85] tracking-[-0.05em] text-ink/[0.065] select-none"
+              >
+                {chapter.index}
+              </span>
+              <h4 className="max-w-[27ch] pr-12 text-balance font-serif text-[clamp(1.9rem,1.3rem+2vw,3rem)] leading-[1.06] tracking-[-0.02em] text-ink sm:pr-24">
+                {chapter.headline}
+              </h4>
+              <div className="mt-6 grid items-start gap-6 md:grid-cols-[1.8fr_1fr] md:gap-9">
+                <p className="max-w-[65ch] text-pretty text-[15px] leading-[1.75] text-ink/90">{chapter.story}</p>
+                <blockquote className="border-l border-hairline pl-5 text-pretty font-serif text-[clamp(1.375rem,1rem+0.8vw,1.75rem)] leading-[1.25] tracking-[-0.01em] text-sage italic">
+                  “{chapter.takeaway}”
+                </blockquote>
+              </div>
+              <ul
+                role="list"
+                aria-label={`${chapter.institution} milestones`}
+                className="mt-7 grid gap-y-2 border-t border-hairline pt-5 font-mono text-[11.5px] leading-relaxed text-muted sm:grid-cols-3 sm:divide-x sm:divide-hairline"
+              >
+                {chapter.highlights.map(milestone => (
+                  <li key={milestone} className="text-balance sm:px-4 sm:first:pl-0 sm:last:pr-0">{milestone}</li>
+                ))}
+              </ul>
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
+      </div>
+    </div>
+  )
+}
+
+function HobbyCard({ activity, expanded, onToggle }: {
+  activity: HobbyActivity
+  expanded: boolean
+  onToggle: () => void
+}) {
+  const measure = useMeasuredHeight()
+  const reduced = useReducedMotion()
+  const id = `hobby-${activity.id}`
+
+  return (
+    <li className="min-w-0 sm:contents">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={`${id}-story`}
+        aria-labelledby={`${id}-title ${id}-toggle`}
+        aria-describedby={`${id}-teaser`}
+        data-cursor={expanded ? 'CLOSE' : 'OPEN'}
+        onClick={onToggle}
+        className="group flex w-full min-w-0 flex-col gap-3 border-t border-hairline pt-5 pb-6 text-left transition-colors hover:border-ink aria-expanded:border-accent"
+      >
+        <span className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <span id={`${id}-title`} className="font-serif text-[2rem] leading-none tracking-[-0.015em] text-ink">
+            {activity.label}
+          </span>
+          <span className="inline-flex items-center gap-2 font-mono text-[11px] text-muted transition-colors group-hover:text-accent-fg group-aria-expanded:text-accent-fg">
+            <span id={`${id}-toggle`}>{expanded ? 'Close' : 'Read story'}</span>
+            <span aria-hidden="true" className="relative grid size-3 place-items-center">
+              <span className="absolute h-px w-3 bg-current" />
+              <span className="absolute h-3 w-px bg-current transition-transform duration-300 ease-out-expo group-aria-expanded:scale-y-0" />
+            </span>
+          </span>
+        </span>
+        <span id={`${id}-teaser`} className="max-w-[42ch] text-pretty text-[14px] leading-relaxed text-muted">
+          {activity.teaser}
+        </span>
+      </button>
+      <motion.div
+        id={`${id}-story`}
+        role="region"
+        aria-labelledby={`${id}-title`}
+        aria-hidden={!expanded}
+        initial={false}
+        animate={{ height: expanded ? measure.height || 'auto' : 0, opacity: expanded ? 1 : 0 }}
+        transition={{
+          height: { duration: reduced ? 0 : 0.4, ease: EASE },
+          opacity: { duration: reduced ? 0 : expanded ? 0.3 : 0.14, ease: EASE },
+        }}
+        className="overflow-hidden sm:col-span-2"
+      >
+        <div ref={measure.ref} className="grid items-start gap-4 pt-1 pb-8 md:grid-cols-[1fr_11rem] md:gap-10">
+          <p className="max-w-[68ch] text-pretty text-[15px] leading-[1.75] text-ink/90">{activity.story}</p>
+          <p className="text-balance font-mono text-[11.5px] leading-relaxed text-sage md:border-l md:border-hairline md:pl-5">
+            {activity.meta}
+          </p>
+        </div>
+      </motion.div>
+    </li>
+  )
+}
+
+function HobbyStories({ onSound }: Pick<AboutSectionProps, 'onSound'>) {
+  const [expandedHobby, setExpandedHobby] = useState<string | null>('snowboarding')
+  return (
+    // Each story unfolds directly under its teaser on phones and across the pair on wider screens.
+    <ul role="list" className="grid gap-x-9 border-b border-hairline sm:grid-flow-row-dense sm:grid-cols-2">
+      {hobbyList.map(activity => (
+        <HobbyCard
+          key={activity.id}
+          activity={activity}
+          expanded={expandedHobby === activity.id}
+          onToggle={() => {
+            onSound?.('tick')
+            setExpandedHobby(current => current === activity.id ? null : activity.id)
+          }}
+        />
+      ))}
+    </ul>
+  )
+}
+
 export function AboutSection({ projects, onSelectProject, onSound, onNavigate }: AboutSectionProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const regionRef = useRef<HTMLDivElement>(null)
@@ -281,10 +501,6 @@ export function AboutSection({ projects, onSelectProject, onSound, onNavigate }:
   const reduced = useReducedMotion()
   const measure = useMeasuredHeight()
 
-  const hobbyList = [...hobbies].sort((a, b) => {
-    const rank = (id: string) => (HOBBY_ORDER.includes(id) ? HOBBY_ORDER.indexOf(id) : HOBBY_ORDER.length)
-    return rank(a.id) - rank(b.id)
-  })
   const programHasYears = /20\d\d/.test(profile.program)
 
   const sources = useMemo(() => buildSources(projects), [projects])
@@ -359,6 +575,12 @@ export function AboutSection({ projects, onSelectProject, onSound, onNavigate }:
                   </div>
 
                   <p className="mt-6 max-w-[62ch] text-pretty text-base leading-[1.75] text-ink/90">{item.summary}</p>
+
+                  {item.myOwnership && (
+                    <div className="mt-7 border-t border-hairline pt-6">
+                      <OwnershipNote ownership={item.myOwnership} />
+                    </div>
+                  )}
 
                   {item.highlights.length > 0 && (
                     <ul role="list" className="mt-8 divide-y divide-hairline border-y border-hairline">
@@ -590,15 +812,12 @@ export function AboutSection({ projects, onSelectProject, onSound, onNavigate }:
             </div>
           </Group>
 
+          <Group id="about-journey" label="The path here">
+            <Journey onSound={onSound} />
+          </Group>
+
           <Group id="about-off-the-clock" label="Off the clock">
-            <ul role="list" className="grid gap-x-8 gap-y-9 sm:grid-cols-3">
-              {hobbyList.map(activity => (
-                <li key={activity.id} className="border-t border-hairline pt-4">
-                  <p className="font-serif text-[2rem] leading-none tracking-[-0.015em] text-ink">{activity.label}</p>
-                  <p className="mt-3 text-pretty text-[14px] leading-relaxed text-muted">{activity.note}</p>
-                </li>
-              ))}
-            </ul>
+            <HobbyStories onSound={onSound} />
           </Group>
         </div>
       </div>

@@ -12,9 +12,9 @@ import { Hero } from '@/components/Hero'
 import { ScrollManifesto } from '@/components/ScrollManifesto'
 import { ProjectsSection } from '@/components/ProjectsSection'
 import { ProjectDrawer } from '@/components/ProjectDrawer'
+import { AboutSection } from '@/components/AboutSection'
 import { TheatreSection } from '@/components/TheatreSection'
 import { FilmModal } from '@/components/FilmModal'
-import { AboutSection } from '@/components/AboutSection'
 import { ContactFooter } from '@/components/ContactFooter'
 import { CommandPalette } from '@/components/CommandPalette'
 import { Modal } from '@/components/Modal'
@@ -40,8 +40,8 @@ const shortcut = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? '⌘K' : 'Ctr
 const sectionKeys: Record<string, string> = {
   '1': 'showcase',
   '2': 'projects',
-  '3': 'theatre',
-  '4': 'about',
+  '3': 'about',
+  '4': 'theatre',
   '5': 'contact',
 }
 
@@ -404,13 +404,13 @@ export default function App() {
             onJumpTo3D={jumpTo3D}
             paused={overlay !== null}
           />
-          <TheatreSection films={films} onSelectFilm={selectFilm} onSound={playSound} />
           <AboutSection
             projects={projects}
             onSelectProject={selectProject}
             onSound={playSound}
             onNavigate={navigate}
           />
+          <TheatreSection films={films} onSelectFilm={selectFilm} onSound={playSound} />
         </main>
 
         <ContactFooter

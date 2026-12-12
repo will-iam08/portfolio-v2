@@ -21,8 +21,8 @@ type NavbarProps = {
 const links = [
   { id: 'showcase', label: 'MotionTrack' },
   { id: 'projects', label: 'Projects' },
-  { id: 'theatre', label: 'Theatre' },
   { id: 'about', label: 'About' },
+  { id: 'theatre', label: 'Theatre' },
   { id: 'contact', label: 'Contact' },
 ] as const
 

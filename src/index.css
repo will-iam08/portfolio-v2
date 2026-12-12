@@ -126,16 +126,18 @@
   }
 }
 
-/* Cinema screening room tokens — scoped permanently to .theatre-room and .site-dialog--ticket
-   so scrolling into #theatre NEVER recalculates the entire <html> document tree.
-   In Light Mode only, [data-cinema-ink='true'] flips ink on just <header>, #projects, and #about
-   at the midpoint of the GPU-composited .cinema-curtain fade; Dark Mode touches ZERO DOM tokens. */
-.theatre-room,
+/* Cinema screening room tokens — scoped permanently to .dark .theatre-room and .site-dialog--ticket
+   so Dark Mode scrolling into #theatre NEVER recalculates the document tree.
+   In Light Mode only, [data-cinema-ink='true'] flips ink together on <header>, #about, #theatre,
+   and #contact at the midpoint of the GPU-composited .cinema-curtain fade so text never renders
+   as white-on-cream or white-on-grey during entrance or exit. */
+.dark .theatre-room,
 .site-dialog--ticket,
 :root:not(.dark) [data-cinema-ink='true'] {
   --page-paper: #0e0e0d;
   --paper: #0e0e0d;
   --elevated: #161513;
+  --footer-bg: #141311;
   --ink: #f1ede6;
   --muted: #a8a094;
   --hairline: rgb(241 237 230 / 0.16);
@@ -143,6 +145,7 @@
   --accent-fg: #e28b6b;
   --accent-2: #e28b6b;
   --brass: #d4a359;
+  --sage: #6fa896;
 
   --surface-inset: rgb(241 237 230 / 0.05);
   --inset-edge: rgb(241 237 230 / 0.07);
@@ -156,6 +159,9 @@
   --btn-primary-top: #f1ede6;
   --btn-primary-bottom: #f1ede6;
   --btn-primary-fg: #0e0e0d;
+}
+:root:not(.dark) .theatre-room:not([data-cinema-ink='true']) {
+  --brass: #8a5e18;
 }
 .site-dialog--ticket {
   color-scheme: dark;
@@ -704,21 +710,19 @@ html[data-scroll-locked] {
   }
 
   /* ---- The Theatre ---------------------------------------------------------------
-     Warm tungsten by default, tinted by whichever film is under the pointer or the focus ring.
-     The room paints only its dark floor. The light itself is a separate layer (.theatre-light)
-     that TheatreSection mounts per mood and crossfades by opacity alone, so a change of mood is
-     composited on the GPU and never repaints a gradient. --theatre-mood is a space-separated RGB
-     triple ("212 163 89"). Every tint peaks at 16%: ambient light on a dark wall, not a glow.
-     The room's own --theatre-mood (set inline) is the "current" mood for anything else that wants
-     it; each layer pins its own, so a layer fading out keeps the colour it was lit with.
-     The projector is pinned: .theatre-sky is a zero-height sticky strip just under the nav, so the
-     light stays on screen however far down the wall you are. That needs the room to clip rather
-     than hide its overflow (clip makes no scroll container, so sticky still tracks the page), and
-     it stops the beam spilling out of the bottom of the room into the next section. */
-  /* The room itself is transparent; house-lights dimming (.cinema-curtain) and the overhead
-     projector lamp (.theatre-sky) live on GPU-composited fixed layers (z -2 / -1 inside
-     .page-shell's isolated stacking context) driven by opacity alone — zero root repaint,
-     zero mask-image/conic-gradient raster stalls, and zero horizontal box cut in either mode. */
+     Within .page-shell the Contact sheet sits behind the fixed curtain and projector.
+     Leave the gap above the sheet transparent so the same fade covers both edges of
+     the room. Only the sheet's background goes behind the curtain, keeping text crisp. */
+  .contact-sheet::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -3;
+    border-radius: inherit;
+    background: var(--footer-bg);
+    pointer-events: none;
+  }
+  /* Each projector layer keeps its own --theatre-mood while its opacity crossfades. */
   .theatre-room {
     position: relative;
     background-color: transparent;
